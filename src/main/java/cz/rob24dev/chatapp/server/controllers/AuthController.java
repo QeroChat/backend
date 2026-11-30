@@ -23,6 +23,7 @@ import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.models.tokens.TokenType;
 import cz.rob24dev.chatapp.server.services.*;
 import cz.rob24dev.chatapp.server.services.tokens.ActionTokensService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -46,19 +47,23 @@ public class AuthController {
     private final WebConfig webConfig;
     private final ActionTokensService actionTokensService;
     private final BetaSignUpService betaSignUpService;
+    private final CaptchaService captchaService;
 
-    public AuthController(UserService userService, AuthorizationService authorizationService, AuditLogsService auditLogsService, WebConfig webConfig, ActionTokensService actionTokensService, BetaSignUpService betaSignUpService) {
+    public AuthController(UserService userService, AuthorizationService authorizationService, AuditLogsService auditLogsService, WebConfig webConfig, ActionTokensService actionTokensService, BetaSignUpService betaSignUpService, CaptchaService captchaService) {
         this.userService = userService;
         this.authorizationService = authorizationService;
         this.auditLogsService = auditLogsService;
         this.webConfig = webConfig;
         this.actionTokensService = actionTokensService;
         this.betaSignUpService = betaSignUpService;
+        this.captchaService = captchaService;
     }
-/*
+
+    /*
     @Transactional
     @PostMapping("/register")
-    public ResponseEntity<?> register(@Valid @RequestBody AuthorizationRequest authorizationRequest) {
+    public ResponseEntity<?> register(@Valid @RequestBody AuthorizationRequest authorizationRequest, HttpServletRequest request) {
+        captchaService.verify(authorizationRequest.getCaptchaToken(), request.getRemoteAddr());
         if(userService.getUserByEmail(authorizationRequest.getEmail()) != null) {
             throw new ConflictException("E-mail je již zaregistrovaný!");
         }
@@ -80,7 +85,8 @@ public class AuthController {
 
     @Transactional
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody AuthorizationRequest authorizationRequest) {
+    public ResponseEntity<?> login(@Valid @RequestBody AuthorizationRequest authorizationRequest, HttpServletRequest request) {
+        captchaService.verify(authorizationRequest.getCaptchaToken(), request.getRemoteAddr());
         cz.rob24dev.chatapp.server.models.User user = userService.getUserByEmail(authorizationRequest.getEmail());
         if(user == null) throw new BadCredentialsException("Neplatný e-mail, nebo heslo!");
         if(webConfig.passwordEncoder().matches(authorizationRequest.getPassword(), user.getPasswordHash())) {
@@ -96,7 +102,8 @@ public class AuthController {
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<?> resetPasswordRequest(@Valid @RequestBody ForgotPasswordRequest forgotPasswordRequest) {
+    public ResponseEntity<?> resetPasswordRequest(@Valid @RequestBody ForgotPasswordRequest forgotPasswordRequest, HttpServletRequest request) {
+        captchaService.verify(forgotPasswordRequest.getCaptchaToken(), request.getRemoteAddr());
         User user = userService.getUserByEmail(forgotPasswordRequest.getEmail());
         if(user == null) return ResponseEntity.ok(Map.of("message", "Pokud účet s tímto e-mailem existuje, byl na něj zaslán odkaz na reset hesla."));
         actionTokensService.actionRequest(user, TokenType.RESET_PASSWORD, new HashMap<>());

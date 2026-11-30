@@ -109,7 +109,7 @@ public class FriendRequestsService {
 
     public void deleteRequest(FriendRequest friendRequest, User requestor) {
         if(friendRequestsRepository.findBySenderAndId(requestor, friendRequest.getId()).isEmpty()
-                && friendRequestsRepository.findByReceiverAndId(requestor, friendRequest.getId()).isEmpty()) throw new UnauthorizedToOperateException("Nemáš oprávnění operovat s touto žádostí o přátelství."); // 403, dřív 409
+                && friendRequestsRepository.findByReceiverAndId(requestor, friendRequest.getId()).isEmpty()) throw new UnauthorizedToOperateException("Nemáš oprávnění operovat s touto žádostí o přátelství.");
         friendRequestsRepository.delete(friendRequest);
     }
 

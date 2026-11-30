@@ -29,4 +29,7 @@ public class BetaSignUpRequest {
     private boolean ageConfirmed;
     @NotBlank @Size(max = 20)
     private String termsVersion;
+
+    @Size(max = 2048)
+    private String captchaToken;
 }

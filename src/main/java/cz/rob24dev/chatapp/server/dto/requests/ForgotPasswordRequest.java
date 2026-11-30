@@ -22,6 +22,9 @@ public class ForgotPasswordRequest {
     @Size(max = 255)
     private String email;
 
+    @Size(max = 2048)
+    private String captchaToken;
+
     public ForgotPasswordRequest(String email) {
         this.email = email;
     }

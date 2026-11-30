@@ -139,7 +139,7 @@ public class ActionTokensService {
                     }
             );
             String newData = metadata.get("newData");
-            if(userService.isEmailTaken(newData)) throw new ConflictException("Tento e-mail nelze nastavit."); // i vůči smazaným účtům (unique index)
+            if(userService.isEmailTaken(newData)) throw new ConflictException("Tento e-mail nelze nastavit.");
             user.setEmail(newData, auditLogsService);
         }
         userService.save(user);
