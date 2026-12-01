@@ -174,7 +174,7 @@ Pokud s těmito podmínkami nesouhlasíš, pull request prosím neposílej.
 
 ## Licence
 
-Projekt je **source-available**, ne open source. Je licencován pod **[PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0/)**.
+Projekt je **source-available**, ne open source. Je licencován pod **[PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0)**.
 
 Zjednodušeně (závazné je pouze plné znění v [LICENSE.md](LICENSE.md)):
 
