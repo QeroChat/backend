@@ -33,6 +33,7 @@ QeroChat Backend obstarává všechno, co se v aplikaci děje na pozadí: účty
 **Chat**
 - Konverzace jeden na jednoho, víc chatů s jedním kontaktem
 - Posílání, úprava a mazání zpráv, stránkování historie
+- Odpovědi na zprávy s citací původní zprávy (včetně stavu „upraveno“ a „smazáno“)
 - Potvrzení o přečtení a indikátor psaní
 - Doručování v reálném čase přes WebSocket (STOMP)
 - Online stav viditelný jen pro relevantní uživatele
@@ -124,7 +125,8 @@ Konfigurace je v `src/main/resources/application.properties`. Citlivé hodnoty s
 | `QERO_DATA_KEY` | 32bajtový klíč v Base64 pro šifrování dat |
 | `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD` | SMTP server |
 | `MINIO_ENDPOINT`, `MINIO_ACCESS`, `MINIO_SECRET` | připojení k MinIO |
-| `FRONTEND_URL` | adresa frontendu pro odkazy v e-mailech |
+| `CLIENT_URL` | adresa webové aplikace pro odkazy v e-mailech (např. `https://app.qero.chat`) |
+| `ALLOWED_ORIGINS` | povolené originy pro CORS a Turnstile, oddělené čárkou (např. `https://app.qero.chat,https://qero.chat`) |
 | `QERO_WELCOME_EMAIL` | účet, který vítá nové uživatele bety |
 | `TURNSTILE_SECRET` | tajný klíč Cloudflare Turnstile |
 
@@ -144,7 +146,7 @@ openssl rand -base64 32
 
 Profil `dev` povoluje CORS z `localhost:5173` a `localhost:5174`. Server poslouchá na `127.0.0.1:8080`.
 
-Pro lokální testování Turnstile použij testovací klíč od Cloudflaru `1x0000000000000000000000000000000AA` a do `qero.captcha.allowed-hostnames` přidej `example.com`.
+Pro lokální testování Turnstile použij testovací klíč od Cloudflaru `1x0000000000000000000000000000000AA` a do `qero.cors.allowed-origins` v dev profilu přidej `http://example.com` – testovací klíče vždy vrací hostname `example.com`.
 
 ### Build
 
