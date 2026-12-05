@@ -27,7 +27,6 @@ public class AuthorizationRequest {
     private String email;
     @NotBlank @Size(min = 6, max = 50)
     private String password;
-
     @Size(max = 2048)
     private String captchaToken;
 

@@ -35,7 +35,6 @@ public class AuthorizationService {
     private final UserService userService;
     @Value("${jwt.secret.key}")
     private String secretKey;
-
     private Algorithm algorithm;
     private JWTVerifier verifier;
 

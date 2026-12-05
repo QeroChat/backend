@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F" alt="Spring Boot 4.1">
   <img src="https://img.shields.io/badge/MariaDB-003545" alt="MariaDB">
   <img src="https://img.shields.io/badge/MinIO-C72E49" alt="MinIO">
-  <img src="https://img.shields.io/badge/verze-1.0.1--beta-blue" alt="Verze 1.0.1-beta">
+  <img src="https://img.shields.io/badge/verze-1.1.0--beta-blue" alt="Verze 1.1.0-beta">
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/licence-PolyForm%20Shield%201.0.0-lightgrey" alt="Licence PolyForm Shield 1.0.0"></a>
 </p>
 
