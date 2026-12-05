@@ -23,7 +23,7 @@ import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.models.tokens.TokenType;
 import cz.rob24dev.chatapp.server.services.*;
-import cz.rob24dev.chatapp.server.services.tokens.ActionTokensService;
+import cz.rob24dev.chatapp.server.services.ActionTokensService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;

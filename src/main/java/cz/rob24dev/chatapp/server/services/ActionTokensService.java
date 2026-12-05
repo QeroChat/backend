@@ -1,5 +1,4 @@
 /*
- *
  * Copyright (c) 2026 Robert Darvaš.
  * Licensed under the PolyForm Shield License 1.0.0. See LICENSE.md.
  *
@@ -8,7 +7,7 @@
  *
  */
 
-package cz.rob24dev.chatapp.server.services.tokens;
+package cz.rob24dev.chatapp.server.services;
 
 import cz.rob24dev.chatapp.server.config.WebConfig;
 import cz.rob24dev.chatapp.server.exceptions.BadRequestException;
@@ -21,9 +20,7 @@ import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.models.tokens.TokenType;
 import cz.rob24dev.chatapp.server.repositories.ActionTokensRepository;
-import cz.rob24dev.chatapp.server.services.AuditLogsService;
-import cz.rob24dev.chatapp.server.services.EmailSenderService;
-import cz.rob24dev.chatapp.server.services.UserService;
+import cz.rob24dev.chatapp.server.utils.Utils;
 import cz.rob24dev.chatapp.server.websocket.PresenceService;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -60,21 +57,6 @@ public class ActionTokensService {
         this.objectMapper = objectMapper;
     }
 
-    public String getMetadataJsonFromMap(Map<String, Object> metadataMap) {
-        String jsonMetadata = null;
-
-        if (metadataMap != null && !metadataMap.isEmpty()) {
-            try {
-                jsonMetadata = objectMapper.writeValueAsString(metadataMap);
-            } catch (Exception e) {
-                log.error("Failed to serialize action token metadata");
-                jsonMetadata = "{\"error\": \"Serialization failed\"}";
-                return jsonMetadata;
-            }
-        }
-        return jsonMetadata;
-    }
-
     @Transactional
     public void actionRequest(User user, TokenType tokenType, Map<String, Object> metadataMap) {
         byte[] tokenBytes = new byte[32];
@@ -82,11 +64,11 @@ public class ActionTokensService {
         String token = Base64.getUrlEncoder().encodeToString(tokenBytes);
 
         ActionToken actionToken = new ActionToken();
-        actionToken.setTokenHash(HashManager.hash(tokenBytes));
+        actionToken.setTokenHash(Utils.hash(tokenBytes));
         actionToken.setExpiresAt(tokenType == TokenType.RESET_PASSWORD ? LocalDateTime.now().plusMinutes(15) : LocalDateTime.now().plusMinutes(30));
 
         if(!metadataMap.isEmpty()) {
-            String metaData = getMetadataJsonFromMap(metadataMap);
+            String metaData = Utils.getMetadataJsonFromMap(metadataMap);
             if(metaData.equalsIgnoreCase("{\"error\": \"Serialization failed\"}")) throw new SerializationFailedException("Neplatný převod metadata.");
             actionToken.setMetadata(metaData);
         }
@@ -155,7 +137,7 @@ public class ActionTokensService {
         secureRandom.nextBytes(tokenBytes);
 
         ActionToken actionToken = new ActionToken();
-        actionToken.setTokenHash(HashManager.hash(tokenBytes));
+        actionToken.setTokenHash(Utils.hash(tokenBytes));
         actionToken.setTokenType(TokenType.BETA_INVITE);
         actionToken.setExpiresAt(LocalDateTime.now().plus(validity));
         actionToken.setBetaSignUp(betaSignUp);
@@ -182,7 +164,7 @@ public class ActionTokensService {
     private static String hashToken(String tokenString) {
         if (tokenString == null || tokenString.isBlank()) throw new BadRequestException("Neplatný token!");
         try {
-            return HashManager.hash(Base64.getUrlDecoder().decode(tokenString.trim()));
+            return Utils.hash(Base64.getUrlDecoder().decode(tokenString.trim()));
         } catch (IllegalArgumentException e) {
             throw new BadRequestException("Neplatný token!");
         }

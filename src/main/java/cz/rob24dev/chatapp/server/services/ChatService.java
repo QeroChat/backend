@@ -27,6 +27,7 @@ import cz.rob24dev.chatapp.server.models.conversation.Contact;
 import cz.rob24dev.chatapp.server.models.conversation.Message;
 import cz.rob24dev.chatapp.server.repositories.ChatReadStateRepository;
 import cz.rob24dev.chatapp.server.repositories.ChatsRepository;
+import cz.rob24dev.chatapp.server.utils.Utils;
 import cz.rob24dev.chatapp.server.websocket.EventType;
 import cz.rob24dev.chatapp.server.websocket.NotificationService;
 import jakarta.transaction.Transactional;
@@ -38,6 +39,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class ChatService {
@@ -62,34 +64,26 @@ public class ChatService {
     }
 
 
-    public static boolean canInteract(Contact contact) {
-        return !(contact.isBlocked() || contact.isBlockedMe()
-                || contact.getContactUser() == null || contact.getContactUser().isDeleted());
-    }
-
     @Transactional
     public boolean canWriteToChat(UUID userId, UUID chatId) {
         User user = userService.findActiveUser(userId).orElse(null);
         if (user == null) return false;
         Optional<Chat> chat = chatsRepository.findChatByActorsContainsAndId(user, chatId);
-        return chat.map(value -> contactService.findContactByHolderAndChat(user, value).map(ChatService::canInteract).orElse(false)).orElse(false);
+        return chat.map(value -> contactService.findContactByHolderAndChat(user, value).map(Utils::canInteract).orElse(false)).orElse(false);
     }
 
-    private static String normalizeIcon(String icon) {
-        return icon == null || icon.isBlank() ? null : icon.trim();
-    }
 
     @Transactional
     public void createNewChatWithContact(UUID requestorId, CreateChatRequest createChatRequest) {
         User requestor = userService.getUserById(requestorId);
         Contact contact = contactService.getContactById(createChatRequest.getContactId());
         if(!contact.getHolder().getId().equals(requestor.getId())) throw new UnauthorizedToOperateException("Nemáš povolení přidávat chat do tohohle kontaktu.");
-        if(!canInteract(contact)) throw new BadRequestException("S tímto kontaktem nemůžeš tvořit nové chaty.");
+        if(!Utils.canInteract(contact)) throw new BadRequestException("S tímto kontaktem nemůžeš tvořit nové chaty.");
         if(contact.getContactUser().isDeleted()) throw new BadRequestException("S tímto kontaktem nemůžeš tvořit nové chaty.");
         Chat chat = new Chat();
         chat.setName(createChatRequest.getName().trim());
 
-        String chatIcon = normalizeIcon(createChatRequest.getIcon());
+        String chatIcon = Utils.normalizeIcon(createChatRequest.getIcon());
         if(fileService.checkImage(chatIcon, FileType.CHAT_ICON)) chat.setIconUrl(chatIcon);
         else throw new BadRequestException("Neplatná chat ikonka, zkuste to znovu.");
 
@@ -116,10 +110,10 @@ public class ChatService {
         Contact reverseContact = contactService.getContactByHolderAndContactUser(contact.getContactUser(), requestor);
         if(chat.isGlobal()) throw new BadRequestException("Global chat nejde upravit.");
         if(!chat.getId().equals(chatId)) throw new UnauthorizedToOperateException("Nemáš povolení upravovat tento chat.");
-        if(!canInteract(contact)) throw new BadRequestException("S tímto kontaktem nemůžeš upravovat chaty.");
+        if(!Utils.canInteract(contact)) throw new BadRequestException("S tímto kontaktem nemůžeš upravovat chaty.");
         chat.setName(editChatRequest.getName().trim());
         String oldIcon = chat.getIconUrl();
-        String chatIcon = normalizeIcon(editChatRequest.getIcon());
+        String chatIcon = Utils.normalizeIcon(editChatRequest.getIcon());
         if(fileService.checkImage(chatIcon, FileType.CHAT_ICON)) chat.setIconUrl(chatIcon);
         else throw new BadRequestException("Neplatná chat ikonka, zkuste to znovu.");
         if(!Objects.equals(oldIcon, chat.getIconUrl())) fileService.deleteIfUnusedAfterCommit(oldIcon);
@@ -136,7 +130,7 @@ public class ChatService {
         if(!getChatsActorsIds(chat).contains(requestorId)) throw new UnauthorizedToOperateException("Nemáš povolení mazat tento chat.");
         if(chat.isGlobal()) throw new BadRequestException("Global chat nejde odstranit.");
         Contact contact = contactService.getContactByHolderAndContactChatsContains(requestor, chat);
-        if(!canInteract(contact)) throw new BadRequestException("S tímto kontaktem nemůžeš mazat chaty.");
+        if(!Utils.canInteract(contact)) throw new BadRequestException("S tímto kontaktem nemůžeš mazat chaty.");
         Contact reverseContact = contactService.getContactByHolderAndContactUser(contact.getContactUser(), requestor);
         contact.getContactChats().remove(chat);
         reverseContact.getContactChats().remove(chat);
@@ -182,26 +176,40 @@ public class ChatService {
         else messages = messagesService.getMessagesByChatAndCreatedAtBefore(chat, before, messagesPageable);
         boolean hasMore = messages.size() > limit;
         if(hasMore) messages = messages.subList(0, limit);
-
         Collections.reverse(messages);
-        List<MessageDto> messagesFinal = messages.stream().map(MessageDto::from).toList();
+        Set<UUID> replyIds = messages.stream()
+                .map(Message::getReplyToId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<UUID, Message> originals = messagesService.getAllMessagesWithIds(replyIds).stream()
+                .collect(Collectors.toMap(Message::getId, m -> m));
+
+        List<MessageDto> messagesFinal = messages.stream()
+                .map(m -> MessageDto.from(m, Utils.getReplyDtoForOriginals(m.getReplyToId(), originals)))
+                .toList();
         return new GetMessagesResponse(messagesFinal, hasMore);
     }
 
     @Transactional
-    public MessageDto sendMessage(UUID chatId, User author, @NotBlank String text) {
+    public MessageDto sendMessage(UUID chatId, User author, @NotBlank String text, UUID replyToId) {
         Chat chat = getChatByActorsContainsAndId(author.getId(), chatId);
         if(!getChatsActorsIds(chat).contains(author.getId()))  throw new UnauthorizedToOperateException("Nemáš oprávnění posílat zprávy do tohohle chatu.");
 
         Contact contact = contactService.getContactByHolderAndContactChatsContains(author, chat);
-        if(!canInteract(contact)) throw new BadRequestException("Tomuhle uživateli nemůžeš poslat zprávu.");
+        if(!Utils.canInteract(contact)) throw new BadRequestException("Tomuhle uživateli nemůžeš poslat zprávu.");
+        Message replyMessage = null;
+        if(replyToId != null) {
+            replyMessage = messagesService.getMessageById(replyToId).orElseThrow(() -> new ResourceNotFoundException("Zpráva na kterou chceš odpovídat neexistuje"));
+            if(!replyMessage.getChat().getId().equals(chatId)) throw new UnauthorizedToOperateException("Zpráva na kterou chceš odpovědět není v tomto chatu.");
+        }
         Message message = new Message();
         message.setChat(chat);
         message.setText(text);
         message.setAuthor(author);
+        message.setReplyToId(replyToId);
         message.setCreatedAt(LocalDateTime.now());
         messagesService.save(message);
-        MessageDto messageDto = MessageDto.from(message);
+        MessageDto messageDto = MessageDto.from(message, Utils.getReplyDtoForOriginal(replyToId, replyMessage));
         notificationService.notify(EventType.CHAT_MESSAGE_SEND, Map.of("userId", author.getId(), "chatId", chatId, "message", messageDto));
         return messageDto;
     }
@@ -224,12 +232,16 @@ public class ChatService {
         if(!getChatsActorsIds(chat).contains(requestorId)) throw new UnauthorizedToOperateException("Nemáš povolení upravovat zprávy v tomto chatu.");
         if(!message.getChat().getId().equals(chat.getId())) throw new UnauthorizedToOperateException("Tuto zprávu nelze upravit.");
         if(!message.getAuthor().getId().equals(requestorId)) throw new UnauthorizedToOperateException("Nemůžeš upravovat zprávu, která není tvoje.");
-        if(!canInteract(contact)) throw new BadRequestException("V tomto chatu nemůžeš upravovat zprávu.");
+        if(!Utils.canInteract(contact)) throw new BadRequestException("V tomto chatu nemůžeš upravovat zprávu.");
         if(message.getText().equals(sendOrEditMessageRequest.getText())) throw new BadRequestException("Text zprávy se nezměnil.");
         message.setEdited(true);
         message.setText(sendOrEditMessageRequest.getText());
         messagesService.save(message);
-        MessageDto messageDto = MessageDto.from(message);
+
+        Message replyMessage = null;
+        if(message.getReplyToId() != null) replyMessage = messagesService.getMessageById(message.getReplyToId()).orElse(null);
+
+        MessageDto messageDto = MessageDto.from(message, Utils.getReplyDtoForOriginal(message.getReplyToId(), replyMessage));
         notificationService.notify(EventType.CHAT_MESSAGE_EDIT, Map.of("chatId", chat.getId(), "messageId", message.getId(), "text", sendOrEditMessageRequest.getText()));
         return messageDto;
     }
@@ -241,7 +253,7 @@ public class ChatService {
         if(!message.getChat().getId().equals(chat.getId())) throw new UnauthorizedToOperateException("Tuto zprávu nelze smazat.");
         if(!message.getAuthor().getId().equals(requestorId)) throw new UnauthorizedToOperateException("Nemůžeš smazat zprávu, která není tvoje.");
         Contact contact = contactService.getContactByHolderAndContactChatsContains(message.getAuthor(), message.getChat());
-        if(!canInteract(contact)) throw new BadRequestException("V tomto chatu nemůžeš smazat zprávu.");
+        if(!Utils.canInteract(contact)) throw new BadRequestException("V tomto chatu nemůžeš smazat zprávu.");
         messagesService.delete(message);
         notificationService.notify(EventType.CHAT_MESSAGE_DELETE, Map.of("chatId", chat.getId(), "messageId", message.getId()));
     }

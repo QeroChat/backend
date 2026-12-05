@@ -16,7 +16,7 @@ import cz.rob24dev.chatapp.server.models.FileType;
 import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.repositories.ChatsRepository;
 import cz.rob24dev.chatapp.server.repositories.UserRepository;
-import cz.rob24dev.chatapp.server.services.tokens.HashManager;
+import cz.rob24dev.chatapp.server.utils.Utils;
 import io.minio.*;
 import io.minio.errors.MinioException;
 import io.minio.messages.Item;
@@ -144,7 +144,7 @@ public class FileService {
     public String uploadFileToMinio(byte[] file, UUID requestorId) {
         if (file == null) throw new FileUploadFailedException("Neplatný soubor.");
         try {
-            String fileName = HashManager.hash(file);
+            String fileName = Utils.hash(file);
             ByteArrayInputStream inputStream = new ByteArrayInputStream(file);
             long size = file.length;
             minioClient().putObject(

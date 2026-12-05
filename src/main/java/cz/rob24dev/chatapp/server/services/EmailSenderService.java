@@ -35,7 +35,7 @@ public class EmailSenderService {
 
     @Value("${spring.mail.username}")
     private String sender;
-    @Value("${application.frontend}")
+    @Value("${qero.client.url}")
     private String url;
 
     public EmailSenderService(JavaMailSender javaMailSender) {

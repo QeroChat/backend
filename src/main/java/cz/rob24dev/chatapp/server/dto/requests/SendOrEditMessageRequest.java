@@ -14,14 +14,18 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.UUID;
+
 @Data
 public class SendOrEditMessageRequest {
 
     @NotBlank
     @Size(max = 1000)
     String text;
+    UUID replyToId;
 
-    public SendOrEditMessageRequest(String text) {
+    public SendOrEditMessageRequest(String text, UUID replyToId) {
         this.text = text;
+        this.replyToId = replyToId;
     }
 }

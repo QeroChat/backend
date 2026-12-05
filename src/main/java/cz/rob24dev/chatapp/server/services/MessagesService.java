@@ -10,7 +10,6 @@
 
 package cz.rob24dev.chatapp.server.services;
 
-import cz.rob24dev.chatapp.server.exceptions.ResourceNotFoundException;
 import cz.rob24dev.chatapp.server.models.conversation.Chat;
 import cz.rob24dev.chatapp.server.models.conversation.Message;
 import cz.rob24dev.chatapp.server.repositories.MessagesRepository;
@@ -19,6 +18,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -38,8 +38,12 @@ public class MessagesService {
         return messagesRepository.findByChatOrderByCreatedAtDesc(chat, pageable);
     }
 
-    public Message getMessageById(UUID msgId) {
-        return messagesRepository.findMessageById(msgId).orElseThrow(() -> new ResourceNotFoundException("Zpráva nebyla nalezena."));
+    public Optional<Message> getMessageById(UUID msgId) {
+        return messagesRepository.findMessageById(msgId);
+    }
+
+    public List<Message> getAllMessagesWithIds(Iterable<UUID> ids) {
+        return messagesRepository.findAllById(ids);
     }
 
     public void save(Message message) {

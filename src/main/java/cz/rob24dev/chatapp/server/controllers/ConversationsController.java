@@ -11,6 +11,7 @@
 package cz.rob24dev.chatapp.server.controllers;
 
 import cz.rob24dev.chatapp.server.dto.requests.SendOrEditMessageRequest;
+import cz.rob24dev.chatapp.server.exceptions.ResourceNotFoundException;
 import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.conversation.Message;
 import cz.rob24dev.chatapp.server.exceptions.TooManyRequestsException;
@@ -57,21 +58,21 @@ public class ConversationsController {
                                          @Valid @RequestBody SendOrEditMessageRequest sendOrEditMessageRequest, @RequestAttribute("authenticatedUserId") UUID userId) {
         if(!rateLimitingService.tryConsumeMessage(userId)) throw new TooManyRequestsException("Píšeš moc rychle, chvilku počkej.");
         User user = userService.getUserById(userId);
-        return ResponseEntity.ok().body(chatService.sendMessage(chatId, user, sendOrEditMessageRequest.getText()));
+        return ResponseEntity.ok().body(chatService.sendMessage(chatId, user, sendOrEditMessageRequest.getText(), sendOrEditMessageRequest.getReplyToId()));
     }
 
     @PatchMapping("{id}/messages/{msgId}")
     public ResponseEntity<?> editMessage(@PathVariable("id") UUID chatId, @PathVariable UUID msgId,
                                          @Valid @RequestBody SendOrEditMessageRequest sendOrEditMessageRequest, @RequestAttribute("authenticatedUserId") UUID userId) {
         if(!rateLimitingService.tryConsumeMessage(userId)) throw new TooManyRequestsException("Upravuješ moc rychle, chvilku počkej.");
-        Message message = messagesService.getMessageById(msgId);
+        Message message = messagesService.getMessageById(msgId).orElseThrow(() -> new ResourceNotFoundException("Zpráva neexistuje."));
         return ResponseEntity.ok().body(chatService.editMessage(chatId, userId, message, sendOrEditMessageRequest));
     }
 
     @DeleteMapping("{id}/messages/{msgId}")
     public ResponseEntity<?> deleteMessage(@PathVariable("id") UUID chatId, @
             PathVariable UUID msgId, @RequestAttribute("authenticatedUserId") UUID userId) {
-        Message message = messagesService.getMessageById(msgId);
+        Message message = messagesService.getMessageById(msgId).orElseThrow(() -> new ResourceNotFoundException("Zpráva neexistuje."));
         chatService.deleteMessage(chatId, userId, message);
         return ResponseEntity.ok().build();
     }

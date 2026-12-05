@@ -14,8 +14,8 @@ import cz.rob24dev.chatapp.server.exceptions.ResourceNotFoundException;
 import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.UserStates;
 import cz.rob24dev.chatapp.server.repositories.UserRepository;
-import cz.rob24dev.chatapp.server.utils.EmailUtils;
 import cz.rob24dev.chatapp.server.utils.FriendCodes;
+import cz.rob24dev.chatapp.server.utils.Utils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -37,7 +37,7 @@ public class UserService {
     }
 
     public User getUserByEmail(String email) {
-        Optional<User> optionalUser = userRepository.findUserByEmail(EmailUtils.normalize(email));
+        Optional<User> optionalUser = userRepository.findUserByEmail(Utils.normalizeEmail(email));
         if(optionalUser.isEmpty() || optionalUser.get().isDeleted()) return null;
         return optionalUser.get();
     }
@@ -90,7 +90,7 @@ public class UserService {
     }
 
     public boolean isEmailTaken(String email) {
-        return userRepository.findUserByEmail(EmailUtils.normalize(email)).isPresent();
+        return userRepository.findUserByEmail(Utils.normalizeEmail(email)).isPresent();
     }
 
     public User save(User user) {

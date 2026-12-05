@@ -19,7 +19,6 @@ import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.repositories.BadgeRepository;
 import cz.rob24dev.chatapp.server.repositories.BetaSignUpRepository;
-import cz.rob24dev.chatapp.server.services.tokens.ActionTokensService;
 import cz.rob24dev.chatapp.server.websocket.EventType;
 import cz.rob24dev.chatapp.server.websocket.NotificationService;
 import lombok.extern.slf4j.Slf4j;

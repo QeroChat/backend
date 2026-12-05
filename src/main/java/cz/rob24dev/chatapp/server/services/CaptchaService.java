@@ -22,6 +22,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Arrays;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -46,14 +48,14 @@ public class CaptchaService {
             @Value("${qero.captcha.enabled}") boolean enabled,
             @Value("${qero.captcha.secret-key}") String secretKey,
             @Value("${qero.captcha.verify-url}") String verifyUrl,
-            @Value("${qero.captcha.allowed-hostnames}") String allowedHostnames,
+            @Value("${qero.cors.allowed-origins}") String allowedOrigins,
             @Value("${qero.captcha.timeout-ms}") long timeoutMs) {
         this.enabled = enabled;
         this.secretKey = secretKey;
         this.verifyUrl = verifyUrl;
-        this.allowedHostnames = Arrays.stream(allowedHostnames.split(","))
-                .map(String::trim)
-                .filter(h -> !h.isEmpty())
+        this.allowedHostnames = Arrays.stream(allowedOrigins.split(","))
+                .map(o -> URI.create(o.trim()).getHost())
+                .filter(h -> h != null && !h.isEmpty())
                 .map(String::toLowerCase)
                 .collect(Collectors.toUnmodifiableSet());
 

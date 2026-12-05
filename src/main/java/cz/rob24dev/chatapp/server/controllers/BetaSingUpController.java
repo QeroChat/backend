@@ -18,8 +18,8 @@ import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.services.AuditLogsService;
 import cz.rob24dev.chatapp.server.services.BetaSignUpService;
 import cz.rob24dev.chatapp.server.services.EmailSenderService;
-import cz.rob24dev.chatapp.server.utils.EmailUtils;
 import cz.rob24dev.chatapp.server.services.CaptchaService;
+import cz.rob24dev.chatapp.server.utils.Utils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -56,7 +56,7 @@ public class BetaSingUpController {
     @PostMapping("/signup")
     public ResponseEntity<?> betaSignUp(@Valid @RequestBody BetaSignUpRequest betaSignUpRequest, HttpServletRequest request) {
         captchaService.verify(betaSignUpRequest.getCaptchaToken(), request.getRemoteAddr());
-        String email = EmailUtils.normalize(betaSignUpRequest.getEmail());
+        String email = Utils.normalizeEmail(betaSignUpRequest.getEmail());
         Optional<BetaSignUp> optionalBetaSignUp = betaSignUpService.getSignUpByEmail(email);
         if (optionalBetaSignUp.isPresent()) throw new BadRequestException("Tento e-mail je již zaregistrován.");
         if(!betaSignUpRequest.getTermsVersion().equals(termsVersion)) throw new BadRequestException("Souhlas byl udělen se starší verzí podmínek. Obnov stránku a zkus to znovu.");

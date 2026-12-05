@@ -17,15 +17,17 @@ import java.util.UUID;
 
 public record MessageDto(
         UUID id,
+        ReplyDto replyTo,
         UUID authorId,
         String text,
         LocalDateTime createdAt,
         boolean edited
 ) {
 
-    public static MessageDto from(Message m) {
+    public static MessageDto from(Message m, ReplyDto replyDto) {
         return new MessageDto(
                 m.getId(),
+                replyDto,
                 m.getAuthor().getId(),
                 m.getText(),
                 m.getCreatedAt(),

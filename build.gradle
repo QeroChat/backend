@@ -39,6 +39,8 @@ dependencies {
     implementation("jakarta.xml.bind:jakarta.xml.bind-api:4.1.0-M1")
     implementation("org.glassfish.jaxb:jaxb-runtime:4.0.9")
     implementation("com.sun.mail:jakarta.mail:2.0.2")
+    implementation "org.springframework.boot:spring-boot-starter-data-ldap"
+    implementation "org.springframework.security:spring-security-ldap"
 }
 
 tasks.named('test') {

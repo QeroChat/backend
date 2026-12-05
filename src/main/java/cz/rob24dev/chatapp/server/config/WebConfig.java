@@ -73,7 +73,7 @@ public class WebConfig implements WebSocketMessageBrokerConfigurer {
     private final ChatsRepository chatsRepository;
     private final WsSessionRegistry wsSessionRegistry;
 
-    @Value("${qero.cors.allowed-origins:https://app.qero.chat,https://qero.chat}")
+    @Value("${qero.cors.allowed-origins}")
     private String[] allowedOrigins;
 
     public WebConfig(AuthorizationService authorizationService, ChatsRepository chatsRepository, WsSessionRegistry wsSessionRegistry) {

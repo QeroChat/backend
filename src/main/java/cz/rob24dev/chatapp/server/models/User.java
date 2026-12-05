@@ -18,7 +18,7 @@ import cz.rob24dev.chatapp.server.models.conversation.Contact;
 import cz.rob24dev.chatapp.server.models.friends.FriendRequest;
 import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.services.AuditLogsService;
-import cz.rob24dev.chatapp.server.utils.EmailUtils;
+import cz.rob24dev.chatapp.server.utils.Utils;
 import jakarta.annotation.Nullable;
 import jakarta.persistence.*;
 import lombok.Data;
@@ -95,7 +95,7 @@ public class User {
                         "old_email", email,
                         "new_email", newEmail)
         );
-        this.email = EmailUtils.normalize(newEmail);
+        this.email = Utils.normalizeEmail(newEmail);
     }
 
     public void setNewPassword(String newPassword, AuditLogsService auditLogsService, WebConfig webConfig) {

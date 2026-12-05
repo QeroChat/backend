@@ -31,6 +31,8 @@ public class Message {
     @Id
     @UuidGenerator
     private UUID id;
+    @Column(updatable = false)
+    private UUID replyToId;
     @ManyToOne
     @OnDelete(action = OnDeleteAction.CASCADE)
     @JsonBackReference

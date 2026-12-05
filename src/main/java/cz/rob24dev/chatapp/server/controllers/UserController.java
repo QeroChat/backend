@@ -25,9 +25,9 @@ import cz.rob24dev.chatapp.server.models.UserStates;
 import cz.rob24dev.chatapp.server.models.conversation.Contact;
 import cz.rob24dev.chatapp.server.models.tokens.TokenType;
 import cz.rob24dev.chatapp.server.services.*;
-import cz.rob24dev.chatapp.server.services.tokens.ActionTokensService;
+import cz.rob24dev.chatapp.server.services.ActionTokensService;
 import cz.rob24dev.chatapp.server.utils.FriendCodes;
-import cz.rob24dev.chatapp.server.utils.EmailUtils;
+import cz.rob24dev.chatapp.server.utils.Utils;
 import cz.rob24dev.chatapp.server.websocket.EventType;
 import cz.rob24dev.chatapp.server.websocket.NotificationService;
 import cz.rob24dev.chatapp.server.websocket.PresenceService;
@@ -170,7 +170,7 @@ public class UserController {
     @PostMapping("/me/change-email")
     public ResponseEntity<?> changeEmail(@Valid @RequestBody ChangeEmailRequest changeEmailRequest, @RequestAttribute("authenticatedUserId") UUID userId) {
         User user = userService.getUserById(userId);
-        String newEmail = EmailUtils.normalize(changeEmailRequest.getNewEmail());
+        String newEmail = Utils.normalizeEmail(changeEmailRequest.getNewEmail());
         if(!webConfig.passwordEncoder().matches(changeEmailRequest.getPassword(), user.getPasswordHash())) throw new BadCredentialsException("Heslo není správně.");
         if(userService.isEmailTaken(newEmail)) throw new ConflictException("E-mail je již zaregistrovaný!");
         actionTokensService.actionRequest(user, TokenType.VERIFY_EMAIL, Map.of("newData", newEmail));
