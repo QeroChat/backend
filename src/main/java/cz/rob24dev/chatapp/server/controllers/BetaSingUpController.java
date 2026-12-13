@@ -7,7 +7,7 @@
  * Written by Rob24Dev <https://github.com/Rob24Dev>
  *
  */
-
+/*
 package cz.rob24dev.chatapp.server.controllers;
 
 import cz.rob24dev.chatapp.server.dto.requests.BetaSignUpRequest;
@@ -77,10 +77,10 @@ public class BetaSingUpController {
         auditLogsService.log(
                 LogType.BETA_SIGN_UP,
                 null,
-                UUID.randomUUID().toString(),
                 Map.of(
                         "betaId", betaSignUp.getId())
         );
         return ResponseEntity.ok(Map.of("message", "Registrace do beta programu proběhla úspěšně. Na e-mail ti přišlo potvrzení."));
     }
 }
+*/

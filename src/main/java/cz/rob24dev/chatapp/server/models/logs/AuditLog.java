@@ -39,9 +39,6 @@ public class AuditLog {
     @JoinColumn(name = "user_id")
     private User user;
 
-    @Column(nullable = false, unique = true)
-    private String transactionId;
-
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private LocalDateTime timestamp;
@@ -50,10 +47,9 @@ public class AuditLog {
     @Convert(converter = EncryptedStringConverter.class)
     private String metadata;
 
-    public AuditLog(LogType logType, User user, String transactionId, String metadata) {
+    public AuditLog(LogType logType, User user, String metadata) {
         this.logType = logType;
         this.user = user;
-        this.transactionId = transactionId;
         this.metadata = metadata;
     }
 }

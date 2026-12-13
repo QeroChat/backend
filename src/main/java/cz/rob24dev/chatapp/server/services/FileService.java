@@ -158,7 +158,6 @@ public class FileService {
             auditLogsService.log(
                     LogType.FILE_UPLOAD,
                     requestorId,
-                    UUID.randomUUID().toString(),
                     Map.of(
                             "fileName", fileName
                     )

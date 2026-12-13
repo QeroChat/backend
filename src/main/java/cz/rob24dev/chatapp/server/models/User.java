@@ -90,7 +90,6 @@ public class User {
         auditLogsService.log(
                 LogType.CHANGE_EMAIL,
                 id,
-                UUID.randomUUID().toString(),
                 Map.of(
                         "old_email", email,
                         "new_email", newEmail)
@@ -103,7 +102,6 @@ public class User {
         auditLogsService.log(
                 LogType.CHANGE_PASSWORD,
                 id,
-                UUID.randomUUID().toString(),
                 null
         );
         this.passwordHash = newPassHash;

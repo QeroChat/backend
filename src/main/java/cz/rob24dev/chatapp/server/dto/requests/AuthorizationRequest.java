@@ -29,6 +29,7 @@ public class AuthorizationRequest {
     private String password;
     @Size(max = 2048)
     private String captchaToken;
+    private boolean remember;
 
     public AuthorizationRequest(String name, String email, String password) {
         this.name = name;

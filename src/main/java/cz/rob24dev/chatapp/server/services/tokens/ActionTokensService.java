@@ -7,7 +7,7 @@
  *
  */
 
-package cz.rob24dev.chatapp.server.services;
+package cz.rob24dev.chatapp.server.services.tokens;
 
 import cz.rob24dev.chatapp.server.config.WebConfig;
 import cz.rob24dev.chatapp.server.exceptions.BadRequestException;
@@ -20,6 +20,9 @@ import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.models.tokens.TokenType;
 import cz.rob24dev.chatapp.server.repositories.ActionTokensRepository;
+import cz.rob24dev.chatapp.server.services.AuditLogsService;
+import cz.rob24dev.chatapp.server.services.EmailSenderService;
+import cz.rob24dev.chatapp.server.services.UserService;
 import cz.rob24dev.chatapp.server.utils.Utils;
 import cz.rob24dev.chatapp.server.websocket.PresenceService;
 import jakarta.transaction.Transactional;
@@ -46,9 +49,11 @@ public class ActionTokensService {
     private final UserService userService;
     private final ObjectMapper objectMapper;
     private final PresenceService presenceService;
+    private final SessionsService sessionsService;
 
-    public ActionTokensService(EmailSenderService emailSenderService, ActionTokensRepository actionTokensRepository, WebConfig webConfig, AuditLogsService auditLogsService, UserService userService, ObjectMapper objectMapper, PresenceService presenceService) {
+    public ActionTokensService(EmailSenderService emailSenderService, ActionTokensRepository actionTokensRepository, WebConfig webConfig, AuditLogsService auditLogsService, UserService userService, ObjectMapper objectMapper, PresenceService presenceService, SessionsService sessionsService) {
         this.presenceService = presenceService;
+        this.sessionsService = sessionsService;
         this.emailSenderService = emailSenderService;
         this.actionTokensRepository = actionTokensRepository;
         this.webConfig = webConfig;
@@ -82,7 +87,6 @@ public class ActionTokensService {
                 auditLogsService.log(
                         LogType.CHANGE_EMAIL_REQUEST,
                         user.getId(),
-                        UUID.randomUUID().toString(),
                         new HashMap<>()
                 );
                 break;
@@ -91,7 +95,6 @@ public class ActionTokensService {
                 auditLogsService.log(
                         LogType.RESET_PASSWORD_REQUEST,
                         user.getId(),
-                        UUID.randomUUID().toString(),
                         new HashMap<>()
                 );
                 break;
@@ -113,6 +116,7 @@ public class ActionTokensService {
 
         if(actionToken.getTokenType() == TokenType.RESET_PASSWORD) {
             user.setNewPassword(data, auditLogsService, webConfig);
+            sessionsService.revokeAll(user.getId());
             presenceService.disconnectAll(user.getId(), false);
         }
         if(actionToken.getTokenType() == TokenType.VERIFY_EMAIL) {

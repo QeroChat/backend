@@ -15,6 +15,7 @@ import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.UserStates;
 import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.repositories.*;
+import cz.rob24dev.chatapp.server.services.tokens.SessionsService;
 import cz.rob24dev.chatapp.server.websocket.EventType;
 import cz.rob24dev.chatapp.server.websocket.NotificationService;
 import cz.rob24dev.chatapp.server.websocket.PresenceAudienceService;
@@ -38,12 +39,15 @@ public class AccountDeletionService {
     private final PresenceAudienceService presenceAudienceService;
     private final PresenceService presenceService;
     private final FileService fileService;
+    private final SessionsService sessionsService;
 
     public AccountDeletionService(UserRepository userRepository,
                                   FriendRequestsRepository friendRequestsRepository, ActionTokensRepository actionTokensRepository,
                                   BetaSignUpRepository betaSignUpRepository, AuditLogsService auditLogsService,
                                   NotificationService notificationService, PresenceAudienceService presenceAudienceService,
-                                  PresenceService presenceService, FileService fileService) {
+                                  PresenceService presenceService, FileService fileService,
+                                  SessionsService sessionsService) {
+        this.sessionsService = sessionsService;
         this.fileService = fileService;
         this.userRepository = userRepository;
         this.friendRequestsRepository = friendRequestsRepository;
@@ -67,7 +71,8 @@ public class AccountDeletionService {
         actionTokensRepository.deleteAllOfRequestor(user);
         betaSignUpRepository.deleteByBetaUser(user);
 
-        auditLogsService.log(LogType.DELETE_ACCOUNT, userId, UUID.randomUUID().toString(), null);
+        auditLogsService.log(LogType.DELETE_ACCOUNT, userId, null);
+        sessionsService.revokeAll(userId);
 
         fileService.deleteIfUnusedAfterCommit(user.getAvatarUrl(), user.getBannerUrl());
 

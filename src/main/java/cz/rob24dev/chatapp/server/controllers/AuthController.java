@@ -10,6 +10,7 @@
 
 package cz.rob24dev.chatapp.server.controllers;
 
+import com.auth0.jwt.interfaces.DecodedJWT;
 import cz.rob24dev.chatapp.server.config.WebConfig;
 import cz.rob24dev.chatapp.server.dto.UserDto;
 import cz.rob24dev.chatapp.server.dto.requests.AcceptInviteRequest;
@@ -21,11 +22,15 @@ import cz.rob24dev.chatapp.server.dto.requests.ResetPasswordRequest;
 import cz.rob24dev.chatapp.server.dto.responses.AuthorizationResponse;
 import cz.rob24dev.chatapp.server.exceptions.BadCredentialsException;
 import cz.rob24dev.chatapp.server.exceptions.BadRequestException;
+import cz.rob24dev.chatapp.server.models.Session;
 import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.models.tokens.TokenType;
 import cz.rob24dev.chatapp.server.services.*;
-import cz.rob24dev.chatapp.server.services.ActionTokensService;
+import cz.rob24dev.chatapp.server.services.tokens.ActionTokensService;
+import cz.rob24dev.chatapp.server.services.tokens.AuthorizationService;
+import cz.rob24dev.chatapp.server.services.tokens.RefreshResult;
+import cz.rob24dev.chatapp.server.services.tokens.SessionsService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -49,10 +54,11 @@ public class AuthController {
     private final ActionTokensService actionTokensService;
     private final BetaSignUpService betaSignUpService;
     private final CaptchaService captchaService;
+    private final SessionsService sessionsService;
     @Value("${qero.terms.version}")
     private String termsVersion;
 
-    public AuthController(UserService userService, AuthorizationService authorizationService, AuditLogsService auditLogsService, WebConfig webConfig, ActionTokensService actionTokensService, BetaSignUpService betaSignUpService, CaptchaService captchaService) {
+    public AuthController(UserService userService, AuthorizationService authorizationService, AuditLogsService auditLogsService, WebConfig webConfig, ActionTokensService actionTokensService, BetaSignUpService betaSignUpService, CaptchaService captchaService, SessionsService sessionsService) {
         this.userService = userService;
         this.authorizationService = authorizationService;
         this.auditLogsService = auditLogsService;
@@ -60,31 +66,9 @@ public class AuthController {
         this.actionTokensService = actionTokensService;
         this.betaSignUpService = betaSignUpService;
         this.captchaService = captchaService;
+        this.sessionsService = sessionsService;
     }
 
-    /*
-    @Transactional
-    @PostMapping("/register")
-    public ResponseEntity<?> register(@Valid @RequestBody AuthorizationRequest authorizationRequest, HttpServletRequest request) {
-        captchaService.verify(authorizationRequest.getCaptchaToken(), request.getRemoteAddr());
-        if(userService.getUserByEmail(authorizationRequest.getEmail()) != null) {
-            throw new ConflictException("E-mail je již zaregistrovaný!");
-        }
-        User user = new User();
-        user.setName(authorizationRequest.getName());
-        user.setEmail(authorizationRequest.getEmail());
-        user.setPasswordHash(webConfig.passwordEncoder().encode(authorizationRequest.getPassword()));
-        user = userService.save(user);
-
-        auditLogsService.log(
-                LogType.REGISTER,
-                user.getId(),
-                UUID.randomUUID().toString(),
-                new HashMap<>()
-        );
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(new AuthorizationResponse(authorizationService.generateToken(user), UserDto.from(user)));
-    }*/
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest registerRequest, HttpServletRequest request) {
@@ -99,7 +83,8 @@ public class AuthController {
                 registerRequest.getEmail(),
                 registerRequest.getPassword(),
                 registerRequest.isAgreeNews());
-        String token = authorizationService.generateToken(user);
+        Session session = sessionsService.createNew(user, registerRequest.isRemember(), request.getHeader("User-Agent"));
+        String token = authorizationService.generateToken(session);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthorizationResponse(token, UserDto.forSelf(user)));
     }
 
@@ -110,11 +95,11 @@ public class AuthController {
         cz.rob24dev.chatapp.server.models.User user = userService.getUserByEmail(authorizationRequest.getEmail());
         if(user == null) throw new BadCredentialsException("Neplatný e-mail, nebo heslo!");
         if(webConfig.passwordEncoder().matches(authorizationRequest.getPassword(), user.getPasswordHash())) {
-            String token = authorizationService.generateToken(user);
+            Session session = sessionsService.createNew(user, authorizationRequest.isRemember(), request.getHeader("User-Agent"));
+            String token = authorizationService.generateToken(session);
             auditLogsService.log(
                     LogType.LOGIN,
                     user.getId(),
-                    UUID.randomUUID().toString(),
                     new HashMap<>()
             );
             return ResponseEntity.status(HttpStatus.OK).body(new AuthorizationResponse(token, UserDto.forSelf(user)));
@@ -138,12 +123,62 @@ public class AuthController {
     }
 
     @PostMapping("/accept-invite")
-    public ResponseEntity<?> acceptInvite(@Valid @RequestBody AcceptInviteRequest acceptInviteRequest) {
+    public ResponseEntity<?> acceptInvite(@Valid @RequestBody AcceptInviteRequest acceptInviteRequest,
+                                          @RequestHeader(value = "User-Agent", required = false) String userAgent) {
         User user = betaSignUpService.acceptInvite(
                 acceptInviteRequest.getToken(),
                 acceptInviteRequest.getName(),
                 acceptInviteRequest.getPassword());
-        String token = authorizationService.generateToken(user);
+
+        Session session = sessionsService.createNew(user, acceptInviteRequest.isRemember(), userAgent);
+        String token = authorizationService.generateToken(session);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AcceptInviteResponse(token, UserDto.forSelf(user), user.getEmail()));
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refresh(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                     @RequestHeader(value = "User-Agent", required = false) String userAgent) {
+        DecodedJWT jwt = verifiedBearer(authorization);
+        if (jwt == null) return unauthorized();
+
+        UUID sessionId, tokenId, userId;
+        try {
+            sessionId = UUID.fromString(jwt.getClaim("sid").asString());
+            tokenId = UUID.fromString(jwt.getId());
+            userId = UUID.fromString(jwt.getClaim("ID").asString());
+        } catch (NullPointerException | IllegalArgumentException e) {
+            return unauthorized();
+        }
+        Integer version = jwt.getClaim("ver").asInt();
+
+        RefreshResult result = sessionsService.refresh(sessionId, tokenId, userId, version == null ? 0 : version, userAgent);
+        if (!result.ok()) return unauthorized();
+
+        String token = authorizationService.generateToken(result.session());
+        return ResponseEntity.ok(Map.of("token", token));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        DecodedJWT jwt = verifiedBearer(authorization);
+        if (jwt != null) {
+            try {
+                String sid = jwt.getClaim("sid").asString();
+                String id = jwt.getClaim("ID").asString();
+                if (sid != null && id != null) sessionsService.revoke(UUID.fromString(sid), UUID.fromString(id));
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    private DecodedJWT verifiedBearer(String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) return null;
+        return authorizationService.verifyIgnoringExpiry(authorization.substring(7));
+    }
+
+    private static ResponseEntity<Map<String, String>> unauthorized() {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("message", "Přihlášení vypršelo, přihlas se prosím znovu."));
     }
 }

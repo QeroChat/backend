@@ -32,6 +32,7 @@ public class RegisterRequest {
     @AssertTrue
     private boolean ageConfirmed;
     private boolean agreeNews;
+    private boolean remember;
     @NotBlank @Size(max = 20)
     private String termsVersion;
 
