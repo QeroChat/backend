@@ -25,4 +25,5 @@ public class AcceptInviteRequest {
     private String name;
     @NotBlank @Size(min = 6, max = 50)
     private String password;
+    private boolean remember;
 }

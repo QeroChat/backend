@@ -37,12 +37,12 @@ public class AuditLogsService {
     private final UserService userService;
 
     @Transactional(propagation = Propagation.REQUIRED)
-    public void log(LogType logType, UUID userId, String transactionId, Map<String, Object> metadataMap) {
+    public void log(LogType logType, UUID userId, Map<String, Object> metadataMap) {
         User user = null;
         if(userId != null) user = userService.getUserById(userId);
         String jsonMetadata = Utils.getMetadataJsonFromMap(metadataMap);
 
-        AuditLog auditLog = new AuditLog(logType, user, transactionId, jsonMetadata);
+        AuditLog auditLog = new AuditLog(logType, user, jsonMetadata);
         auditLogsRepository.save(auditLog);
     }
 

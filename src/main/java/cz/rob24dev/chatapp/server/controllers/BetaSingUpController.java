@@ -77,7 +77,6 @@ public class BetaSingUpController {
         auditLogsService.log(
                 LogType.BETA_SIGN_UP,
                 null,
-                UUID.randomUUID().toString(),
                 Map.of(
                         "betaId", betaSignUp.getId())
         );

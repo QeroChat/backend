@@ -19,6 +19,7 @@ import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.repositories.BadgeRepository;
 import cz.rob24dev.chatapp.server.repositories.BetaSignUpRepository;
+import cz.rob24dev.chatapp.server.services.tokens.ActionTokensService;
 import cz.rob24dev.chatapp.server.utils.Utils;
 import cz.rob24dev.chatapp.server.websocket.EventType;
 import cz.rob24dev.chatapp.server.websocket.NotificationService;
@@ -194,7 +195,6 @@ public class BetaSignUpService {
         auditLogsService.log(
                 LogType.REGISTER,
                 user.getId(),
-                UUID.randomUUID().toString(),
                 Map.of("source", source)
         );
         addWelcomeFriend(user);

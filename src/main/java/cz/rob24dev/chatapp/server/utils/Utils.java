@@ -26,9 +26,8 @@ public class Utils {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-    public static String shorten(String text) {
-        if (text.length() <= 200) return text;
-        int end = Character.isHighSurrogate(text.charAt(199)) ? 199 : 200;
+    public static String shorten(String text, int end) {
+        if (text.length() <= end) return text;
         return text.substring(0, end);
     }
 
@@ -58,7 +57,7 @@ public class Utils {
 
     public static ReplyDto prepareDto(UUID replyToId, Message original) {
         if (original == null) return new ReplyDto(replyToId, null, null, false, true);
-        return new ReplyDto(replyToId, original.getAuthor().getId(), Utils.shorten(original.getText()), original.isEdited(), false);
+        return new ReplyDto(replyToId, original.getAuthor().getId(), Utils.shorten(original.getText(), 200), original.isEdited(), false);
     }
 
     public static String getMetadataJsonFromMap(Map<String, Object> metadataMap) {

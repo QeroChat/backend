@@ -1,5 +1,4 @@
 /*
- *
  * Copyright (c) 2026 Robert Darvaš.
  * Licensed under the PolyForm Shield License 1.0.0. See LICENSE.md.
  *
@@ -8,7 +7,7 @@
  *
  */
 
-package cz.rob24dev.chatapp.server.services;
+package cz.rob24dev.chatapp.server.services.tokens;
 
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.JWTVerifier;
@@ -16,7 +15,9 @@ import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTCreationException;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import cz.rob24dev.chatapp.server.models.Session;
 import cz.rob24dev.chatapp.server.models.User;
+import cz.rob24dev.chatapp.server.services.UserService;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,15 +32,18 @@ import java.util.UUID;
 public class AuthorizationService {
 
     private static final String VERSION_CLAIM = "ver";
+    public record AuthToken(UUID userId, UUID sessionId) {}
 
     private final UserService userService;
+    private final SessionsService sessionsService;
     @Value("${jwt.secret.key}")
     private String secretKey;
     private Algorithm algorithm;
     private JWTVerifier verifier;
 
-    public AuthorizationService(UserService userService) {
+    public AuthorizationService(UserService userService, SessionsService sessionsService) {
         this.userService = userService;
+        this.sessionsService = sessionsService;
     }
 
     @PostConstruct
@@ -50,12 +54,16 @@ public class AuthorizationService {
         verifier = JWT.require(algorithm).withIssuer("chatapp").build();
     }
 
-    public String generateToken(User user) {
+    public String generateToken(Session session) {
+        User user = session.getUser();
         try {
             return JWT.create()
                     .withIssuer("chatapp")
                     .withClaim("ID", user.getId().toString())
                     .withClaim(VERSION_CLAIM, user.getTokenVersion())
+                    .withClaim("sid", session.getId().toString())
+                    .withJWTId(session.getCurrentTokenId().toString())
+                    .withClaim("auth_time", session.getCreatedAt().toString())
                     .withExpiresAt(Instant.now().plus(1, ChronoUnit.DAYS))
                     .sign(algorithm);
         } catch (JWTCreationException ex) {
@@ -64,7 +72,7 @@ public class AuthorizationService {
         }
     }
 
-    public UUID verifyToken(String token) {
+    public AuthToken verifyToken(String token) {
         try {
             DecodedJWT jwt = verifier.verify(token);
             String idClaim = jwt.getClaim("ID").asString();
@@ -76,10 +84,14 @@ public class AuthorizationService {
 
             Integer version = jwt.getClaim(VERSION_CLAIM).asInt();
             if ((version == null ? 0 : version) != user.getTokenVersion()) return null;
-            return id;
+
+            String sessionId = jwt.getClaim("sid").asString();
+            if(sessionId == null || sessionsService.isRevoked(UUID.fromString(sessionId))) return null;
+
+            return new AuthToken(id, UUID.fromString(sessionId));
         } catch (JWTVerificationException | IllegalArgumentException ex) {
-            log.debug("Invalid JWT token: {}", ex.getMessage());
             return null;
         }
     }
+
 }

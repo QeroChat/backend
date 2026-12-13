@@ -14,7 +14,7 @@ import cz.rob24dev.chatapp.server.exceptions.BadRequestException;
 import cz.rob24dev.chatapp.server.exceptions.ResourceNotFoundException;
 import cz.rob24dev.chatapp.server.exceptions.UnauthorizedToOperateException;
 import cz.rob24dev.chatapp.server.repositories.ChatsRepository;
-import cz.rob24dev.chatapp.server.services.AuthorizationService;
+import cz.rob24dev.chatapp.server.services.tokens.AuthorizationService;
 import cz.rob24dev.chatapp.server.services.RateLimitingService;
 import cz.rob24dev.chatapp.server.websocket.WsSessionRegistry;
 import cz.rob24dev.chatapp.server.websocket.dto.UserPrincipal;

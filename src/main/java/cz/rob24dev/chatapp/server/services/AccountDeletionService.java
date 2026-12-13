@@ -67,7 +67,7 @@ public class AccountDeletionService {
         actionTokensRepository.deleteAllOfRequestor(user);
         betaSignUpRepository.deleteByBetaUser(user);
 
-        auditLogsService.log(LogType.DELETE_ACCOUNT, userId, UUID.randomUUID().toString(), null);
+        auditLogsService.log(LogType.DELETE_ACCOUNT, userId, null);
 
         fileService.deleteIfUnusedAfterCommit(user.getAvatarUrl(), user.getBannerUrl());
 

@@ -10,7 +10,7 @@
 
 package cz.rob24dev.chatapp.server.config;
 
-import cz.rob24dev.chatapp.server.services.AuthorizationService;
+import cz.rob24dev.chatapp.server.services.tokens.AuthorizationService;
 import cz.rob24dev.chatapp.server.services.RateLimitingService;
 import io.github.bucket4j.Bucket;
 import jakarta.servlet.FilterChain;
@@ -46,6 +46,7 @@ public class WebFilter extends OncePerRequestFilter {
             "/v1/users/me/confirm-email",
             "/v1/beta/signup",
             "/v1/auth/accept-invite",
+            "/v1/auth/refresh",
             "/qero-websocket"
     );
 
@@ -78,12 +79,14 @@ public class WebFilter extends OncePerRequestFilter {
             return;
         }
         fullToken = fullToken.substring(7);
-        UUID userID = authorizationService.verifyToken(fullToken);
-        if(userID != null) {
-            request.setAttribute("authenticatedUserId", userID);
+        AuthorizationService.AuthToken authToken = authorizationService.verifyToken(fullToken);
+        UUID userId = authToken.userId();
+        if(userId != null) {
+            request.setAttribute("authenticatedUserId", userId);
+            if(authToken.sessionId() != null) request.setAttribute("sessionId", authToken.sessionId());
 
             UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken
-                    = UsernamePasswordAuthenticationToken.authenticated(userID, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                    = UsernamePasswordAuthenticationToken.authenticated(userId, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
 
             usernamePasswordAuthenticationToken.setDetails(new WebAuthenticationDetails(request));
             SecurityContextHolder.getContext().setAuthentication(usernamePasswordAuthenticationToken);
