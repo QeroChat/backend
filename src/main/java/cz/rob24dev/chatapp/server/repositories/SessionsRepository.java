@@ -43,8 +43,10 @@ public interface SessionsRepository extends JpaRepository<Session, UUID> {
             where s.revokedAt < :revokedBefore
                or (s.remember = true and s.createdAt < :rememberCreatedBefore)
                or (s.remember = false and s.createdAt < :createdBefore)
+               or s.lastUsedAt < :lastUsedBefore
             """)
     int deleteFinished(@Param("revokedBefore") LocalDateTime revokedBefore,
                        @Param("rememberCreatedBefore") LocalDateTime rememberCreatedBefore,
-                       @Param("createdBefore") LocalDateTime createdBefore);
+                       @Param("createdBefore") LocalDateTime createdBefore,
+                       @Param("lastUsedBefore") LocalDateTime lastUsedBefore);
 }

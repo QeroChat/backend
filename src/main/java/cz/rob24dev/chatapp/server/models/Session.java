@@ -10,6 +10,7 @@
 package cz.rob24dev.chatapp.server.models;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import cz.rob24dev.chatapp.server.config.EncryptedStringConverter;
 import jakarta.persistence.*;
 import lombok.Data;
 import org.hibernate.annotations.CreationTimestamp;
@@ -45,5 +46,7 @@ public class Session {
     @Column(nullable = false)
     private LocalDateTime lastUsedAt;
     private LocalDateTime revokedAt;
+    @Column(length = 512)
+    @Convert(converter = EncryptedStringConverter.class)
     private String userAgent;
 }

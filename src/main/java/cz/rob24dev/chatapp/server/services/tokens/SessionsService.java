@@ -41,12 +41,14 @@ public class SessionsService {
     private final int maxDays;
     private final int maxDaysRemember;
     private final Duration reuseGrace;
+    private final int idleDays;
 
     public SessionsService(SessionsRepository sessionsRepository, RevokedSessions revokedSessions,
                            AuditLogsService auditLogsService, UserService userService,
                            @Value("${jwt.ttl.days:1}") int maxDays,
-                           @Value("${jwt.ttl.remember.days:30}") int maxDaysRemember,
-                           @Value("${qero.session.reuse-grace-seconds:30}") long reuseGraceSeconds) {
+                           @Value("${jwt.ttl.remember.days:90}") int maxDaysRemember,
+                           @Value("${qero.session.reuse-grace-seconds:30}") long reuseGraceSeconds,
+                           @Value("${qero.session.idle-days:30}") int idleDays) {
         this.sessionsRepository = sessionsRepository;
         this.revokedSessions = revokedSessions;
         this.auditLogsService = auditLogsService;
@@ -54,6 +56,7 @@ public class SessionsService {
         this.maxDays = maxDays;
         this.maxDaysRemember = maxDaysRemember;
         this.reuseGrace = Duration.ofSeconds(reuseGraceSeconds);
+        this.idleDays = idleDays;
     }
 
     @Transactional
@@ -109,7 +112,9 @@ public class SessionsService {
 
     public boolean isActive(Session session, LocalDateTime now) {
         int days = session.isRemember() ? maxDaysRemember : maxDays;
-        return session.getRevokedAt() == null && session.getCreatedAt().plusDays(days).isAfter(now);
+        return session.getRevokedAt() == null
+                && session.getCreatedAt().plusDays(days).isAfter(now)
+                && session.getLastUsedAt().plusDays(idleDays).isAfter(now);
     }
 
     // Aktivní relace konkrétního uživatele – změna hesla z ní vydá nový token pro aktuální zařízení.
@@ -171,7 +176,8 @@ public class SessionsService {
         int deleted = sessionsRepository.deleteFinished(
                 now.minusDays(7),
                 now.minusDays(maxDaysRemember + 7L),
-                now.minusDays(maxDays + 7L));
+                now.minusDays(maxDays + 7L),
+                now.minusDays(idleDays + 7L));
         if (deleted > 0) log.info("Deleted {} finished sessions", deleted);
     }
 
