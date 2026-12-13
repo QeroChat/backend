@@ -53,7 +53,7 @@ public class BetaSingUpController {
         this.captchaService = captchaService;
     }
 
-    @PostMapping("/signup")
+    // @PostMapping("/signup")
     public ResponseEntity<?> betaSignUp(@Valid @RequestBody BetaSignUpRequest betaSignUpRequest, HttpServletRequest request) {
         captchaService.verify(betaSignUpRequest.getCaptchaToken(), request.getRemoteAddr());
         String email = Utils.normalizeEmail(betaSignUpRequest.getEmail());

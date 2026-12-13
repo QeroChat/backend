@@ -16,9 +16,11 @@ import cz.rob24dev.chatapp.server.dto.requests.AcceptInviteRequest;
 import cz.rob24dev.chatapp.server.dto.requests.AuthorizationRequest;
 import cz.rob24dev.chatapp.server.dto.responses.AcceptInviteResponse;
 import cz.rob24dev.chatapp.server.dto.requests.ForgotPasswordRequest;
+import cz.rob24dev.chatapp.server.dto.requests.RegisterRequest;
 import cz.rob24dev.chatapp.server.dto.requests.ResetPasswordRequest;
 import cz.rob24dev.chatapp.server.dto.responses.AuthorizationResponse;
 import cz.rob24dev.chatapp.server.exceptions.BadCredentialsException;
+import cz.rob24dev.chatapp.server.exceptions.BadRequestException;
 import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.models.tokens.TokenType;
@@ -27,6 +29,7 @@ import cz.rob24dev.chatapp.server.services.ActionTokensService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -46,6 +49,8 @@ public class AuthController {
     private final ActionTokensService actionTokensService;
     private final BetaSignUpService betaSignUpService;
     private final CaptchaService captchaService;
+    @Value("${qero.terms.version}")
+    private String termsVersion;
 
     public AuthController(UserService userService, AuthorizationService authorizationService, AuditLogsService auditLogsService, WebConfig webConfig, ActionTokensService actionTokensService, BetaSignUpService betaSignUpService, CaptchaService captchaService) {
         this.userService = userService;
@@ -80,6 +85,23 @@ public class AuthController {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthorizationResponse(authorizationService.generateToken(user), UserDto.from(user)));
     }*/
+
+    @PostMapping("/register")
+    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest registerRequest, HttpServletRequest request) {
+        captchaService.verify(registerRequest.getCaptchaToken(), request.getRemoteAddr());
+        if (!registerRequest.getTermsVersion().equals(termsVersion))
+            throw new BadRequestException("Souhlas byl udělen se starší verzí podmínek. Obnov stránku a zkus to znovu.");
+        if (!registerRequest.isAgreeTerms() || !registerRequest.isAgeConfirmed())
+            throw new BadRequestException("Bez souhlasu s podmínkami se registrovat nejde.");
+
+        User user = betaSignUpService.register(
+                registerRequest.getName(),
+                registerRequest.getEmail(),
+                registerRequest.getPassword(),
+                registerRequest.isAgreeNews());
+        String token = authorizationService.generateToken(user);
+        return ResponseEntity.status(HttpStatus.CREATED).body(new AuthorizationResponse(token, UserDto.forSelf(user)));
+    }
 
     @Transactional
     @PostMapping("/login")

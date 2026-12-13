@@ -19,10 +19,13 @@ import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.repositories.BadgeRepository;
 import cz.rob24dev.chatapp.server.repositories.BetaSignUpRepository;
+import cz.rob24dev.chatapp.server.utils.Utils;
 import cz.rob24dev.chatapp.server.websocket.EventType;
 import cz.rob24dev.chatapp.server.websocket.NotificationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -50,6 +53,8 @@ public class BetaSignUpService {
     private final TransactionTemplate transactionTemplate;
     @Value("${qero.beta.invites-per-run:0}")
     private int invitesPerRun;
+    @Value("${qero.beta.invite-all-on-startup:false}")
+    private boolean inviteAllOnStartup;
     @Value("${qero.beta.invite-expiry-days:7}")
     private long inviteExpiryDays;
     @Value("${qero.beta.welcome-user-email:}")
@@ -95,6 +100,13 @@ public class BetaSignUpService {
         log.info("Beta invitations: {} sent out of a maximum of {}", sent, invitesPerRun);
     }
 
+    @EventListener(ApplicationReadyEvent.class)
+    public void inviteAllWaitingOnStartup() {
+        if (!inviteAllOnStartup) return;
+        int sent = sendInviteBatch(Integer.MAX_VALUE);
+        log.info("Beta invitations on startup: {} sent to everyone waiting", sent);
+    }
+
     public int sendInviteBatch(int limit) {
         List<BetaSignUp> batch = betaSignUpRepository
                 .findByBetaUserIsNullAndInvitedAtIsNullOrderBySignedUpAtAsc(PageRequest.of(0, limit));
@@ -114,6 +126,13 @@ public class BetaSignUpService {
     private boolean inviteOne(UUID signUpId) {
         BetaSignUp signUp = betaSignUpRepository.findById(signUpId).orElse(null);
         if (signUp == null || signUp.getBetaUser() != null || signUp.getInvitedAt() != null) return false;
+
+        User existing = userService.getUserByEmail(signUp.getEmail());
+        if (existing != null) {
+            signUp.setBetaUser(existing);
+            betaSignUpRepository.save(signUp);
+            return false;
+        }
 
         String token = actionTokensService.createBetaInviteToken(signUp, Duration.ofDays(inviteExpiryDays));
         signUp.setInvitedAt(LocalDateTime.now());
@@ -137,25 +156,46 @@ public class BetaSignUpService {
         if (userService.isEmailTaken(email))
             throw new ConflictException("Účet s tímto e-mailem už existuje. Přihlas se, nebo si obnov heslo.");
 
+        return createUser(cleanName, email, password, signUp.isAgreeNews(), signUp, "beta_invite");
+    }
+
+    @Transactional
+    public User register(String name, String email, String password, boolean agreeNews) {
+        String cleanName = name == null ? "" : name.trim();
+        if (cleanName.length() < 3 || cleanName.length() > 20)
+            throw new BadRequestException("Jméno musí mít 3 až 20 znaků.");
+
+        String cleanEmail = Utils.normalizeEmail(email);
+        if (userService.isEmailTaken(cleanEmail))
+            throw new ConflictException("Účet s tímto e-mailem už existuje. Přihlas se, nebo si obnov heslo.");
+
+        BetaSignUp signUp = betaSignUpRepository.findByEmail(cleanEmail).orElse(null);
+        boolean news = agreeNews || (signUp != null && signUp.isAgreeNews());
+        return createUser(cleanName, cleanEmail, password, news, signUp, signUp == null ? "register" : "register_from_waitlist");
+    }
+
+    private User createUser(String name, String email, String password, boolean agreeNews, BetaSignUp signUp, String source) {
         User user = new User();
-        user.setName(cleanName);
+        user.setName(name);
         user.setEmail(email);
         user.setPasswordHash(webConfig.passwordEncoder().encode(password));
-        user.setSendNewsLetter(signUp.isAgreeNews());
+        user.setSendNewsLetter(agreeNews);
         userService.assignNewFriendCode(user);
-        LocalDateTime until = earlySupporterUntil.atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
-        if (!signUp.getSignedUpAt().isAfter(until))
-            badgeRepository.findById(earlySupporterBadgeId).ifPresent(user.getUserBadges()::add);
+        // LocalDateTime until = earlySupporterUntil.atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+        // if (signUp != null && !signUp.getSignedUpAt().isAfter(until))
+        //     badgeRepository.findById(earlySupporterBadgeId).ifPresent(user.getUserBadges()::add);
         user = userService.save(user);
 
-        signUp.setBetaUser(user);
-        betaSignUpRepository.save(signUp);
+        if (signUp != null) {
+            signUp.setBetaUser(user);
+            betaSignUpRepository.save(signUp);
+        }
 
         auditLogsService.log(
                 LogType.REGISTER,
                 user.getId(),
                 UUID.randomUUID().toString(),
-                Map.of("source", "beta_invite")
+                Map.of("source", source)
         );
         addWelcomeFriend(user);
         return user;
