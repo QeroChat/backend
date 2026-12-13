@@ -13,7 +13,9 @@ import cz.rob24dev.chatapp.server.models.Session;
 
 public record RefreshResult(Status status, Session session) {
     public enum Status {
-        ROTATED, CONCURRENT, REJECTED
+        ROTATED,
+        CONCURRENT,
+        REJECTED
     }
 
     public static RefreshResult rotated(Session s) {

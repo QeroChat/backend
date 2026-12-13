@@ -20,5 +20,6 @@ public enum LogType {
     FILE_UPLOAD,
     BETA_SIGN_UP,
     DELETE_ACCOUNT,
-    SESSION_REUSE
+    SESSION_REUSE,
+    SESSION_REVOKE
 }

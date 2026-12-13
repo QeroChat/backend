@@ -182,9 +182,6 @@ public class BetaSignUpService {
         user.setPasswordHash(webConfig.passwordEncoder().encode(password));
         user.setSendNewsLetter(agreeNews);
         userService.assignNewFriendCode(user);
-        // LocalDateTime until = earlySupporterUntil.atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
-        // if (signUp != null && !signUp.getSignedUpAt().isAfter(until))
-        //     badgeRepository.findById(earlySupporterBadgeId).ifPresent(user.getUserBadges()::add);
         user = userService.save(user);
 
         if (signUp != null) {

@@ -31,7 +31,6 @@ import cz.rob24dev.chatapp.server.services.tokens.ActionTokensService;
 import cz.rob24dev.chatapp.server.services.tokens.AuthorizationService;
 import cz.rob24dev.chatapp.server.services.tokens.RefreshResult;
 import cz.rob24dev.chatapp.server.services.tokens.SessionsService;
-import cz.rob24dev.chatapp.server.utils.Utils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -70,29 +69,6 @@ public class AuthController {
         this.sessionsService = sessionsService;
     }
 
-    /*
-    @Transactional
-    @PostMapping("/register")
-    public ResponseEntity<?> register(@Valid @RequestBody AuthorizationRequest authorizationRequest, HttpServletRequest request) {
-        captchaService.verify(authorizationRequest.getCaptchaToken(), request.getRemoteAddr());
-        if(userService.getUserByEmail(authorizationRequest.getEmail()) != null) {
-            throw new ConflictException("E-mail je již zaregistrovaný!");
-        }
-        User user = new User();
-        user.setName(authorizationRequest.getName());
-        user.setEmail(authorizationRequest.getEmail());
-        user.setPasswordHash(webConfig.passwordEncoder().encode(authorizationRequest.getPassword()));
-        user = userService.save(user);
-
-        auditLogsService.log(
-                LogType.REGISTER,
-                user.getId(),
-                UUID.randomUUID().toString(),
-                new HashMap<>()
-        );
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(new AuthorizationResponse(authorizationService.generateToken(user), UserDto.from(user)));
-    }*/
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest registerRequest, HttpServletRequest request) {
@@ -119,10 +95,7 @@ public class AuthController {
         cz.rob24dev.chatapp.server.models.User user = userService.getUserByEmail(authorizationRequest.getEmail());
         if(user == null) throw new BadCredentialsException("Neplatný e-mail, nebo heslo!");
         if(webConfig.passwordEncoder().matches(authorizationRequest.getPassword(), user.getPasswordHash())) {
-            String userAgent = request.getHeader("User-Agent");
-            if(userAgent == null) throw new BadRequestException("Neznámý systém.");
-            userAgent = Utils.shorten(userAgent, 255);
-            Session session = sessionsService.createNew(user, authorizationRequest.isRemember(), userAgent);
+            Session session = sessionsService.createNew(user, authorizationRequest.isRemember(), request.getHeader("User-Agent"));
             String token = authorizationService.generateToken(session);
             auditLogsService.log(
                     LogType.LOGIN,
@@ -156,8 +129,7 @@ public class AuthController {
                 acceptInviteRequest.getToken(),
                 acceptInviteRequest.getName(),
                 acceptInviteRequest.getPassword());
-        if(userAgent == null) throw new BadRequestException("Neznámý systém.");
-        userAgent = Utils.shorten(userAgent, 255);
+
         Session session = sessionsService.createNew(user, acceptInviteRequest.isRemember(), userAgent);
         String token = authorizationService.generateToken(session);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AcceptInviteResponse(token, UserDto.forSelf(user), user.getEmail()));
@@ -166,9 +138,7 @@ public class AuthController {
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(@RequestHeader(value = "Authorization", required = false) String authorization,
                                      @RequestHeader(value = "User-Agent", required = false) String userAgent) {
-        if (authorization == null || !authorization.startsWith("Bearer ")) return unauthorized();
-
-        DecodedJWT jwt = authorizationService.verifyIgnoringExpiry(authorization.substring(7));
+        DecodedJWT jwt = verifiedBearer(authorization);
         if (jwt == null) return unauthorized();
 
         UUID sessionId, tokenId, userId;
@@ -186,6 +156,25 @@ public class AuthController {
 
         String token = authorizationService.generateToken(result.session());
         return ResponseEntity.ok(Map.of("token", token));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        DecodedJWT jwt = verifiedBearer(authorization);
+        if (jwt != null) {
+            try {
+                String sid = jwt.getClaim("sid").asString();
+                String id = jwt.getClaim("ID").asString();
+                if (sid != null && id != null) sessionsService.revoke(UUID.fromString(sid), UUID.fromString(id));
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    private DecodedJWT verifiedBearer(String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) return null;
+        return authorizationService.verifyIgnoringExpiry(authorization.substring(7));
     }
 
     private static ResponseEntity<Map<String, String>> unauthorized() {

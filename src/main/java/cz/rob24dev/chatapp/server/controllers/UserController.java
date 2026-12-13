@@ -11,19 +11,19 @@
 package cz.rob24dev.chatapp.server.controllers;
 
 import cz.rob24dev.chatapp.server.config.WebConfig;
+import cz.rob24dev.chatapp.server.dto.SessionDto;
 import cz.rob24dev.chatapp.server.dto.UserDto;
 import cz.rob24dev.chatapp.server.dto.requests.ChangeEmailRequest;
 import cz.rob24dev.chatapp.server.dto.requests.ChangePasswordRequest;
 import cz.rob24dev.chatapp.server.dto.requests.ConfirmEmailRequest;
 import cz.rob24dev.chatapp.server.dto.requests.UpdateProfileRequest;
-import cz.rob24dev.chatapp.server.exceptions.BadCredentialsException;
-import cz.rob24dev.chatapp.server.exceptions.BadRequestException;
-import cz.rob24dev.chatapp.server.exceptions.ConflictException;
+import cz.rob24dev.chatapp.server.exceptions.*;
 import cz.rob24dev.chatapp.server.models.FileType;
 import cz.rob24dev.chatapp.server.models.Session;
 import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.UserStates;
 import cz.rob24dev.chatapp.server.models.conversation.Contact;
+import cz.rob24dev.chatapp.server.models.logs.LogType;
 import cz.rob24dev.chatapp.server.models.tokens.TokenType;
 import cz.rob24dev.chatapp.server.services.*;
 import cz.rob24dev.chatapp.server.services.tokens.ActionTokensService;
@@ -34,6 +34,7 @@ import cz.rob24dev.chatapp.server.utils.Utils;
 import cz.rob24dev.chatapp.server.websocket.EventType;
 import cz.rob24dev.chatapp.server.websocket.NotificationService;
 import cz.rob24dev.chatapp.server.websocket.PresenceService;
+import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -157,23 +158,23 @@ public class UserController {
     }
 
 
+    @Transactional
     @PostMapping("/me/change-password")
-    public ResponseEntity<?> changePassword(@Valid @RequestBody ChangePasswordRequest changePasswordRequest,
+    public ResponseEntity<?> changePassword(@Valid @RequestBody ChangePasswordRequest req,
                                             @RequestAttribute("authenticatedUserId") UUID userId,
-                                            @RequestAttribute("sessionId") UUID sessionId) {
+                                            @RequestAttribute("authenticatedSessionId") UUID sessionId) {
         User user = userService.getUserById(userId);
-        if(!webConfig.passwordEncoder().matches(changePasswordRequest.getOldPassword(), user.getPasswordHash())) throw new BadRequestException("Staré heslo není správné.");
-        if(webConfig.passwordEncoder().matches(changePasswordRequest.getNewPassword(), user.getPasswordHash())) throw new ConflictException("Staré heslo je stejné jako nové.");
+        if(!webConfig.passwordEncoder().matches(req.getOldPassword(), user.getPasswordHash())) throw new BadRequestException("Staré heslo není správné.");
+        if(webConfig.passwordEncoder().matches(req.getNewPassword(), user.getPasswordHash())) throw new ConflictException("Staré heslo je stejné jako nové.");
 
-        user.setNewPassword(changePasswordRequest.getNewPassword(), auditLogsService, webConfig);
+        user.setNewPassword(req.getNewPassword(), auditLogsService, webConfig);
         userService.save(user);
-
+        sessionsService.revokeAllExcept(userId, sessionId);
         presenceService.disconnectAll(userId, false);
-        Session session = sessionsService.getSessionById(sessionId);
-        if(session == null) throw new BadRequestException("Neplatná session, zkus se odhlásit a přihlásit.");
 
-        return ResponseEntity.ok(Map.of(
-                "message", "Změna hesla proběhla úspěšně.",
+        Session session = sessionsService.findActive(sessionId, userId)
+                .orElseThrow(() -> new UnauthorizedToOperateException("Přihlášení vypršelo."));
+        return ResponseEntity.ok(Map.of("message", "Změna hesla proběhla úspěšně.",
                 "token", authorizationService.generateToken(session)));
     }
 
@@ -192,5 +193,27 @@ public class UserController {
     public ResponseEntity<?> confirmEmail(@Valid @RequestBody ConfirmEmailRequest confirmEmailRequest) {
         actionTokensService.useToken(confirmEmailRequest.getToken(), TokenType.VERIFY_EMAIL, null);
         return ResponseEntity.ok(Map.of("message", "Změna emailu proběhla úspěšně."));
+    }
+
+
+    @GetMapping("/me/sessions")
+    public ResponseEntity<?> getSessions(@RequestAttribute("authenticatedUserId") UUID userId,
+                                         @RequestAttribute("authenticatedSessionId") UUID sessionId) {
+        return ResponseEntity.ok(sessionsService.listActive(userId).stream().map(s -> SessionDto.from(s, sessionId)).toList());
+    }
+
+    @DeleteMapping("/me/sessions/{id}")
+    public ResponseEntity<?> revokeSession(@PathVariable UUID id, @RequestAttribute("authenticatedUserId") UUID userId) {
+        if (!sessionsService.revoke(id, userId)) throw new ResourceNotFoundException("Zařízení nebylo nalezeno.");
+        auditLogsService.log(LogType.SESSION_REVOKE, userId, Map.of("sessionId", id.toString()));
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/me/sessions")
+    public ResponseEntity<?> revokeOtherSessions(@RequestAttribute("authenticatedUserId") UUID userId,
+                                                 @RequestAttribute("authenticatedSessionId") UUID sessionId) {
+        int count = sessionsService.revokeAllExcept(userId, sessionId);
+        auditLogsService.log(LogType.SESSION_REVOKE, userId, Map.of("count", count));
+        return ResponseEntity.noContent().build();
     }
 }

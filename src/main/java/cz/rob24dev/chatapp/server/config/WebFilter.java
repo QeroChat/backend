@@ -47,6 +47,7 @@ public class WebFilter extends OncePerRequestFilter {
             "/v1/beta/signup",
             "/v1/auth/accept-invite",
             "/v1/auth/refresh",
+            "/v1/auth/logout",
             "/qero-websocket"
     );
 
@@ -79,11 +80,11 @@ public class WebFilter extends OncePerRequestFilter {
             return;
         }
         fullToken = fullToken.substring(7);
-        AuthorizationService.AuthToken authToken = authorizationService.verifyToken(fullToken);
-        UUID userId = authToken.userId();
+        AuthorizationService.AuthToken authToken = authorizationService.authenticate(fullToken);
+        UUID userId = authToken == null ? null : authToken.userId();
         if(userId != null) {
             request.setAttribute("authenticatedUserId", userId);
-            if(authToken.sessionId() != null) request.setAttribute("sessionId", authToken.sessionId());
+            request.setAttribute("authenticatedSessionId", authToken.sessionId());
 
             UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken
                     = UsernamePasswordAuthenticationToken.authenticated(userId, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));

@@ -49,9 +49,11 @@ public class ActionTokensService {
     private final UserService userService;
     private final ObjectMapper objectMapper;
     private final PresenceService presenceService;
+    private final SessionsService sessionsService;
 
-    public ActionTokensService(EmailSenderService emailSenderService, ActionTokensRepository actionTokensRepository, WebConfig webConfig, AuditLogsService auditLogsService, UserService userService, ObjectMapper objectMapper, PresenceService presenceService) {
+    public ActionTokensService(EmailSenderService emailSenderService, ActionTokensRepository actionTokensRepository, WebConfig webConfig, AuditLogsService auditLogsService, UserService userService, ObjectMapper objectMapper, PresenceService presenceService, SessionsService sessionsService) {
         this.presenceService = presenceService;
+        this.sessionsService = sessionsService;
         this.emailSenderService = emailSenderService;
         this.actionTokensRepository = actionTokensRepository;
         this.webConfig = webConfig;
@@ -114,6 +116,7 @@ public class ActionTokensService {
 
         if(actionToken.getTokenType() == TokenType.RESET_PASSWORD) {
             user.setNewPassword(data, auditLogsService, webConfig);
+            sessionsService.revokeAll(user.getId());
             presenceService.disconnectAll(user.getId(), false);
         }
         if(actionToken.getTokenType() == TokenType.VERIFY_EMAIL) {

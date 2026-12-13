@@ -27,6 +27,7 @@ public class Utils {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     public static String shorten(String text, int end) {
+        if(text == null) return "";
         if (text.length() <= end) return text;
         return text.substring(0, end);
     }
