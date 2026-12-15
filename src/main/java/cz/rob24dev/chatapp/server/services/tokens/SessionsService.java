@@ -117,7 +117,6 @@ public class SessionsService {
                 && session.getLastUsedAt().plusDays(idleDays).isAfter(now);
     }
 
-    // Aktivní relace konkrétního uživatele – změna hesla z ní vydá nový token pro aktuální zařízení.
     @Transactional(readOnly = true)
     public Optional<Session> findActive(UUID sessionId, UUID userId) {
         LocalDateTime now = LocalDateTime.now();
@@ -126,11 +125,6 @@ public class SessionsService {
                 .filter(s -> isActive(s, now));
     }
 
-    /*
-     * Zrušení jedné relace – logout a „Odhlásit“ u zařízení v nastavení.
-     * Kontrolujeme vlastníka, aby nešlo zrušit cizí relaci jen podle ID.
-     * false = relace neexistuje nebo není jeho (controller pak vrátí 404, ať neprozradíme cizí ID).
-     */
     @Transactional
     public boolean revoke(UUID sessionId, UUID userId) {
         Session session = sessionsRepository.findById(sessionId).orElse(null);
@@ -139,13 +133,6 @@ public class SessionsService {
         return true;
     }
 
-    /*
-     * Zrušení všech relací uživatele kromě jedné – „Odhlásit ostatní zařízení“ a změna hesla
-     * (aktuální zařízení zůstane přihlášené). keepSessionId může být null = zrušit všechny.
-     * Vše v jedné transakci: buď se zruší všechny, nebo žádná.
-     * Když se volá z jiné transakční metody (změna hesla), jen se k její transakci připojí
-     * a cache se naplní až po commitu celé změny hesla.
-     */
     @Transactional
     public int revokeAllExcept(UUID userId, UUID keepSessionId) {
         List<Session> sessions = sessionsRepository.findNotRevokedByUserId(userId).stream()
