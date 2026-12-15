@@ -129,6 +129,8 @@ public class WebConfig implements WebSocketMessageBrokerConfigurer {
                                 "/v1/users/me/confirm-email",
                                 "/v1/beta/signup",
                                 "/v1/auth/accept-invite",
+                                "/v1/auth/refresh",
+                                "/v1/auth/logout",
                                 "/qero-websocket/**"
                         ).permitAll()
                         .requestMatchers("/v1/**").authenticated()
