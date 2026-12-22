@@ -6,7 +6,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Java-25-orange" alt="Java 25">
-  <img src="https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F" alt="Spring Boot 4.1">
+  <img src="https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F" alt="Spring Boot 4.2.1">
   <img src="https://img.shields.io/badge/MariaDB-003545" alt="MariaDB">
   <img src="https://img.shields.io/badge/MinIO-C72E49" alt="MinIO">
   <img src="https://img.shields.io/badge/verze-1.1.3--beta-blue" alt="Verze 1.1.3-beta">
@@ -61,7 +61,7 @@ Při vývoji backendu mi s některými částmi pomohla AI, ale většina kódu 
 | Oblast | Technologie |
 |---|---|
 | Jazyk | Java 25 |
-| Framework | Spring Boot 4.1 (Web MVC, Security, Data JPA, Validation, WebSocket, Mail) |
+| Framework | Spring Boot 4.2.1 (Web MVC, Security, Data JPA, Validation, WebSocket, Mail) |
 | Databáze | MariaDB |
 | Úložiště souborů | MinIO |
 | Autentizace | JWT (`com.auth0:java-jwt`) |
