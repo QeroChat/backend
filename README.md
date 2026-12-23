@@ -20,7 +20,7 @@
 QeroChat Backend obstarává všechno, co se v aplikaci děje na pozadí: účty, přátele, konverzace, posílání zpráv v reálném čase, online stav, nahrávání souborů a betu na pozvánky. Většinově je ručně napsaný ve Spring Bootu a v produkci běží na `api.qero.chat`.
 
 ## Využití AI?
-Při vývoji backendu mi s některými částmi pomohla AI, ale většina kódu je stále můj.
+Při vývoji backendu mi s některými částmi pomohla AI, ale většina kódu je stále má.
 
 ## Funkce
 
