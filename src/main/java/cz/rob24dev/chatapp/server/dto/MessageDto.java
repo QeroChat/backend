@@ -13,7 +13,6 @@ package cz.rob24dev.chatapp.server.dto;
 import cz.rob24dev.chatapp.server.models.conversation.Message;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.UUID;
 
 public record MessageDto(
@@ -22,25 +21,17 @@ public record MessageDto(
         UUID authorId,
         String text,
         LocalDateTime createdAt,
-        boolean edited,
-        List<ReactionDto> reactions,
-        List<AttachmentDto> attachments
+        boolean edited
 ) {
 
     public static MessageDto from(Message m, ReplyDto replyDto) {
-        return from(m, replyDto, List.of(), List.of());
-    }
-
-    public static MessageDto from(Message m, ReplyDto replyDto, List<ReactionDto> reactions, List<AttachmentDto> attachments) {
         return new MessageDto(
                 m.getId(),
                 replyDto,
                 m.getAuthor().getId(),
                 m.getText(),
                 m.getCreatedAt(),
-                m.isEdited(),
-                reactions == null ? List.of() : reactions,
-                attachments == null ? List.of() : attachments
+                m.isEdited()
         );
     }
 }

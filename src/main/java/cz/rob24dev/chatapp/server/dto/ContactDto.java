@@ -32,15 +32,10 @@ public record ContactDto(
         boolean blockedMe,
         boolean removed,
         boolean removedMe,
-        boolean deleted,
-        LocalDateTime lastMessageAt
+        boolean deleted
 ) {
 
     public static ContactDto from(Contact c) {
-        return from(c, null);
-    }
-
-    public static ContactDto from(Contact c, LocalDateTime lastMessageAt) {
         User u = c.getContactUser();
         boolean hideState = u.isDeleted() || c.isBlocked() || c.isBlockedMe() || c.isRemoved() || c.isRemovedMe();
         return new ContactDto(
@@ -57,8 +52,7 @@ public record ContactDto(
                 c.isBlockedMe(),
                 c.isRemoved(),
                 c.isRemovedMe(),
-                u.isDeleted(),
-                lastMessageAt
+                u.isDeleted()
         );
     }
 }

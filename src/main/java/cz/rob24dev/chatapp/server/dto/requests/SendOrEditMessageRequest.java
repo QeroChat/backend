@@ -10,22 +10,19 @@
 
 package cz.rob24dev.chatapp.server.dto.requests;
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
-import lombok.NoArgsConstructor;
 
-import java.util.List;
 import java.util.UUID;
 
 @Data
-@NoArgsConstructor
 public class SendOrEditMessageRequest {
 
+    @NotBlank
     @Size(max = 1000)
     String text;
     UUID replyToId;
-    @Size(max = 5)
-    List<UUID> attachmentIds;
 
     public SendOrEditMessageRequest(String text, UUID replyToId) {
         this.text = text;

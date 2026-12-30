@@ -24,9 +24,6 @@ import java.util.UUID;
 
 public interface BetaSignUpRepository extends JpaRepository<BetaSignUp, UUID> {
     Optional<BetaSignUp> findByEmail(String email);
-    Optional<BetaSignUp> findByEmailHash(String emailHash);
-    @Query("select b from BetaSignUp b where b.emailHash is null")
-    List<BetaSignUp> findWithoutEmailHash();
     List<BetaSignUp> findByBetaUserIsNullAndInvitedAtIsNullOrderBySignedUpAtAsc(Pageable pageable);
 
     @Modifying

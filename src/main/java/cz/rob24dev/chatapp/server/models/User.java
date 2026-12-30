@@ -12,7 +12,6 @@ package cz.rob24dev.chatapp.server.models;
 
 
 import com.fasterxml.jackson.annotation.JsonManagedReference;
-import cz.rob24dev.chatapp.server.config.DataEncryption;
 import cz.rob24dev.chatapp.server.config.EncryptedStringConverter;
 import cz.rob24dev.chatapp.server.config.WebConfig;
 import cz.rob24dev.chatapp.server.models.conversation.Contact;
@@ -39,14 +38,10 @@ public class User {
     @Id
     @UuidGenerator
     private UUID id;
-    @Column(nullable = false, length = 512)
-    @Convert(converter = EncryptedStringConverter.class)
+    @Column(nullable = false)
     private String name;
-    @Column(nullable = false, length = 512)
-    @Convert(converter = EncryptedStringConverter.class)
+    @Column(nullable = false, unique = true)
     private String email;
-    @Column(unique = true, length = 64)
-    private String emailHash;
     @Column(columnDefinition = "TEXT")
     private String passwordHash;
     private String avatarUrl;
@@ -91,14 +86,6 @@ public class User {
         return userSelectedState == null ? UserStates.UserState.ONLINE : userSelectedState;
     }
 
-    @PrePersist
-    @PreUpdate
-    private void syncEmailHash() {
-        if (this.email != null && DataEncryption.getInstance() != null) {
-            this.emailHash = DataEncryption.getInstance().blindIndex("user-email", Utils.normalizeEmail(this.email));
-        }
-    }
-
     public void setEmail(String newEmail, AuditLogsService auditLogsService) {
         auditLogsService.log(
                 LogType.CHANGE_EMAIL,
@@ -108,7 +95,6 @@ public class User {
                         "new_email", newEmail)
         );
         this.email = Utils.normalizeEmail(newEmail);
-        syncEmailHash();
     }
 
     public void setNewPassword(String newPassword, AuditLogsService auditLogsService, WebConfig webConfig) {
