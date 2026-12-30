@@ -16,6 +16,7 @@ import cz.rob24dev.chatapp.server.models.conversation.Chat;
 import cz.rob24dev.chatapp.server.models.conversation.Contact;
 import jakarta.validation.constraints.NotNull;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 public record ChatDto (
@@ -24,10 +25,15 @@ public record ChatDto (
         String name,
         boolean global,
         int unread,
-        String icon
+        String icon,
+        LocalDateTime lastMessageAt
 ) {
 
     public static ChatDto from(Chat ch, User requestor, int unread) {
+        return from(ch, requestor, unread, null);
+    }
+
+    public static ChatDto from(Chat ch, User requestor, int unread, LocalDateTime lastMessageAt) {
         UUID contactId = null;
         for (Contact contact : requestor.getUserContacts()) {
             if (contact.getContactChats().stream().anyMatch(c -> c.getId().equals(ch.getId()))) contactId = contact.getId();
@@ -40,7 +46,8 @@ public record ChatDto (
                 ch.getName(),
                 ch.isGlobal(),
                 unread,
-                ch.getIconUrl()
+                ch.getIconUrl(),
+                lastMessageAt
         );
     }
 }

@@ -34,6 +34,9 @@ public class UploadController {
 
     @PostMapping("/upload")
     public ResponseEntity<?> uploadFile(@Valid @RequestParam("file") MultipartFile file, @RequestParam("fileType") FileType fileType, @RequestAttribute("authenticatedUserId") UUID userId) {
+        if (fileType == FileType.MESSAGE_ATTACHMENT) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Pro přílohy v chatu použij endpoint /v1/conversations/{chatId}/attachments."));
+        }
         byte[] outputFile;
         outputFile = fileService.validateAndConvert(file, fileType);
         return ResponseEntity.ok(Map.of("url", fileService.uploadFileToMinio(outputFile, userId)));
