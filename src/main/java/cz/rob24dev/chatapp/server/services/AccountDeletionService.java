@@ -40,13 +40,15 @@ public class AccountDeletionService {
     private final PresenceService presenceService;
     private final FileService fileService;
     private final SessionsService sessionsService;
+    private final PushNotificationService pushNotificationService;
 
     public AccountDeletionService(UserRepository userRepository,
                                   FriendRequestsRepository friendRequestsRepository, ActionTokensRepository actionTokensRepository,
                                   BetaSignUpRepository betaSignUpRepository, AuditLogsService auditLogsService,
                                   NotificationService notificationService, PresenceAudienceService presenceAudienceService,
                                   PresenceService presenceService, FileService fileService,
-                                  SessionsService sessionsService) {
+                                  SessionsService sessionsService, PushNotificationService pushNotificationService) {
+        this.pushNotificationService = pushNotificationService;
         this.sessionsService = sessionsService;
         this.fileService = fileService;
         this.userRepository = userRepository;
@@ -73,6 +75,7 @@ public class AccountDeletionService {
 
         auditLogsService.log(LogType.DELETE_ACCOUNT, userId, null);
         sessionsService.revokeAll(userId);
+        pushNotificationService.purgeUserData(userId);
 
         fileService.deleteIfUnusedAfterCommit(user.getAvatarUrl(), user.getBannerUrl());
 

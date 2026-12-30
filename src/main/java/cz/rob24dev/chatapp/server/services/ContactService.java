@@ -19,25 +19,25 @@ import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.conversation.Chat;
 import cz.rob24dev.chatapp.server.models.conversation.Contact;
 import cz.rob24dev.chatapp.server.repositories.ContactRepository;
+import cz.rob24dev.chatapp.server.repositories.MessagesRepository;
 import cz.rob24dev.chatapp.server.websocket.EventType;
 import cz.rob24dev.chatapp.server.websocket.NotificationService;
 import jakarta.transaction.Transactional;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.stereotype.Service;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.time.LocalDateTime;
+import java.util.*;
 
 @Service
 public class ContactService {
 
     private final ContactRepository contactRepository;
+    private final MessagesRepository messagesRepository;
     private final NotificationService notificationService;
 
-    public ContactService(ContactRepository contactRepository, NotificationService notificationService) {
+    public ContactService(ContactRepository contactRepository, MessagesRepository messagesRepository, NotificationService notificationService) {
         this.contactRepository = contactRepository;
+        this.messagesRepository = messagesRepository;
         this.notificationService = notificationService;
     }
 
@@ -94,8 +94,33 @@ public class ContactService {
 
     @Transactional
     public List<ContactDto> getUserContactsDto(User user) {
-        return contactRepository.findContactsByHolderId(user.getId()).stream()
-                .map(ContactDto::from).toList();
+        List<Contact> contacts = contactRepository.findContactsByHolderId(user.getId());
+        Set<UUID> allChatIds = new HashSet<>();
+        for (Contact c : contacts) {
+            for (Chat ch : c.getContactChats()) {
+                if (ch.getId() != null) allChatIds.add(ch.getId());
+            }
+        }
+        Map<UUID, LocalDateTime> lastByChat = new HashMap<>();
+        if (!allChatIds.isEmpty()) {
+            for (Object[] row : messagesRepository.findLastMessageAtByChatIds(allChatIds)) {
+                lastByChat.put((UUID) row[0], (LocalDateTime) row[1]);
+            }
+        }
+        return contacts.stream()
+                .map(c -> {
+                    LocalDateTime latest = c.getContactChats().stream()
+                            .map(ch -> lastByChat.get(ch.getId()))
+                            .filter(Objects::nonNull)
+                            .max(Comparator.naturalOrder())
+                            .orElse(null);
+                    return ContactDto.from(c, latest);
+                })
+                .sorted(Comparator
+                        .comparing(ContactDto::lastMessageAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(d -> d.blocked() || d.blockedMe() || d.removed() || d.removedMe() || d.deleted())
+                        .thenComparing(d -> d.name() == null ? "" : d.name().toLowerCase(Locale.ROOT)))
+                .toList();
     }
 
     @Transactional

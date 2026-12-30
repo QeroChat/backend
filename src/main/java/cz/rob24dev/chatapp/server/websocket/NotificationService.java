@@ -13,6 +13,8 @@ package cz.rob24dev.chatapp.server.websocket;
 import cz.rob24dev.chatapp.server.dto.ChatDto;
 import cz.rob24dev.chatapp.server.dto.FriendRequestDto;
 import cz.rob24dev.chatapp.server.dto.MessageDto;
+import cz.rob24dev.chatapp.server.dto.NotificationDto;
+import cz.rob24dev.chatapp.server.dto.ReactionDto;
 import cz.rob24dev.chatapp.server.dto.UserDto;
 import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.services.UserService;
@@ -135,6 +137,26 @@ public class NotificationService {
                 messagingTemplate.convertAndSendToUser(userId.toString(), "/queue/request_responded",
                         Map.of("type", "friend_added", "friendName", friendName == null ? "" : friendName));
                 break;
+            case CHAT_MESSAGE_REACTION: {
+                messageId = Utils.getObjectFromMap(data, "messageId", UUID.class);
+                String emoji = Utils.getObjectFromMap(data, "emoji", String.class);
+                String action = Utils.getObjectFromMap(data, "action", String.class);
+                @SuppressWarnings("unchecked")
+                List<ReactionDto> reactions = data.get("reactions") instanceof List<?> list
+                        ? list.stream().filter(ReactionDto.class::isInstance).map(ReactionDto.class::cast).toList()
+                        : List.of();
+                messagingTemplate.convertAndSend("/topic/chat/" + chatId,
+                        new ReactionUpdateResponse(chatId, messageId, userId, emoji, action, reactions));
+                break;
+            }
+            case NOTIFICATION_CREATED: {
+                NotificationDto notification = Utils.getObjectFromMap(data, "notification", NotificationDto.class);
+                if (notification != null) {
+                    messagingTemplate.convertAndSendToUser(userId.toString(), "/queue/notifications",
+                            Map.of("type", "notification", "notification", notification));
+                }
+                break;
+            }
         }
     }
 }

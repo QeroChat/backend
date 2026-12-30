@@ -89,6 +89,12 @@ public class PresenceService {
         }
     }
 
+    public boolean isOnline(UUID userId) {
+        synchronized (lock) {
+            return sessions.containsKey(userId) || pendingOffline.containsKey(userId);
+        }
+    }
+
     public boolean refresh(UUID userId) {
         boolean changed;
         try {
