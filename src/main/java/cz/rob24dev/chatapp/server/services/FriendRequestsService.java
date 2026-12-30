@@ -19,6 +19,7 @@ import cz.rob24dev.chatapp.server.models.conversation.Chat;
 import cz.rob24dev.chatapp.server.models.conversation.Contact;
 import cz.rob24dev.chatapp.server.models.friends.FriendRequest;
 import cz.rob24dev.chatapp.server.models.friends.FriendRequestState;
+import cz.rob24dev.chatapp.server.models.notifications.NotificationType;
 import cz.rob24dev.chatapp.server.repositories.FriendRequestsRepository;
 import cz.rob24dev.chatapp.server.websocket.EventType;
 import cz.rob24dev.chatapp.server.websocket.NotificationService;
@@ -36,12 +37,18 @@ public class FriendRequestsService {
     private final ChatService chatService;
     private final ContactService contactService;
     private final NotificationService notificationService;
+    private final PushNotificationService pushNotificationService;
 
-    public FriendRequestsService(FriendRequestsRepository friendRequestsRepository, ContactService contactService, ChatService chatService, NotificationService notificationService) {
+    public FriendRequestsService(FriendRequestsRepository friendRequestsRepository,
+                                 ContactService contactService,
+                                 ChatService chatService,
+                                 NotificationService notificationService,
+                                 PushNotificationService pushNotificationService) {
         this.friendRequestsRepository = friendRequestsRepository;
         this.contactService = contactService;
         this.chatService = chatService;
         this.notificationService = notificationService;
+        this.pushNotificationService = pushNotificationService;
     }
 
     @Transactional
@@ -70,6 +77,15 @@ public class FriendRequestsService {
         friendRequestsRepository.save(friendRequest);
         FriendRequestDto friendRequestDto = FriendRequestDto.from(friendRequest, true);
         notificationService.notify(EventType.REQUEST_CREATE, Map.of("userId", receiver.getId(), "request", friendRequestDto));
+        pushNotificationService.createAndDispatch(
+                receiver,
+                sender,
+                NotificationType.FRIEND_REQUEST,
+                null,
+                null,
+                "Nová žádost o přátelství",
+                sender.getName() + " ti poslal(a) žádost o přátelství."
+        );
         return FriendRequestDto.from(friendRequest, false);
     }
 
@@ -100,6 +116,17 @@ public class FriendRequestsService {
         notificationService.notify(EventType.REQUEST_RESPONSE, Map.of("userId", friendRequest.getSender().getId(),
                 "request", FriendRequestDto.from(friendRequest, true),
                 "accepted", accepted));
+        if (accepted) {
+            pushNotificationService.createAndDispatch(
+                    friendRequest.getSender(),
+                    requestor,
+                    NotificationType.FRIEND_ACCEPTED,
+                    null,
+                    null,
+                    "Žádost přijata",
+                    requestor.getName() + " přijal(a) tvou žádost o přátelství."
+            );
+        }
     }
 
     public void deleteRequestAfterRemoveContact(User sender, Contact recieverContact) {

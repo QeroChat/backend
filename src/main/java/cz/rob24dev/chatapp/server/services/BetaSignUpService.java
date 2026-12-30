@@ -10,6 +10,7 @@
 
 package cz.rob24dev.chatapp.server.services;
 
+import cz.rob24dev.chatapp.server.config.DataEncryption;
 import cz.rob24dev.chatapp.server.config.WebConfig;
 import cz.rob24dev.chatapp.server.exceptions.BadRequestException;
 import cz.rob24dev.chatapp.server.exceptions.ConflictException;
@@ -63,6 +64,7 @@ public class BetaSignUpService {
     private final FriendRequestsService friendRequestsService;
     private final NotificationService notificationService;
     private final BadgeRepository badgeRepository;
+    private final DataEncryption dataEncryption;
     @Value("${qero.beta.early-supporter.badge-id:1}")
     private long earlySupporterBadgeId;
     @Value("${qero.beta.early-supporter.until:2026-11-28T18:00:00+01:00}")
@@ -73,7 +75,8 @@ public class BetaSignUpService {
                              AuditLogsService auditLogsService, WebConfig webConfig,
                              PlatformTransactionManager transactionManager,
                              FriendRequestsService friendRequestsService, NotificationService notificationService,
-                             BadgeRepository badgeRepository) {
+                             BadgeRepository badgeRepository, DataEncryption dataEncryption) {
+        this.dataEncryption = dataEncryption;
         this.badgeRepository = badgeRepository;
         this.friendRequestsService = friendRequestsService;
         this.notificationService = notificationService;
@@ -87,7 +90,11 @@ public class BetaSignUpService {
     }
 
     public Optional<BetaSignUp> getSignUpByEmail(String email) {
-        return betaSignUpRepository.findByEmail(email);
+        String normalized = Utils.normalizeEmail(email);
+        if (normalized == null || normalized.isBlank()) return Optional.empty();
+        String hash = dataEncryption.blindIndex("beta-email", normalized);
+        return betaSignUpRepository.findByEmailHash(hash)
+                .or(() -> betaSignUpRepository.findByEmail(normalized));
     }
 
     public void saveBetaSignUp(BetaSignUp betaSignUp) {
@@ -170,7 +177,7 @@ public class BetaSignUpService {
         if (userService.isEmailTaken(cleanEmail))
             throw new ConflictException("Účet s tímto e-mailem už existuje. Přihlas se, nebo si obnov heslo.");
 
-        BetaSignUp signUp = betaSignUpRepository.findByEmail(cleanEmail).orElse(null);
+        BetaSignUp signUp = getSignUpByEmail(cleanEmail).orElse(null);
         boolean news = agreeNews || (signUp != null && signUp.isAgreeNews());
         return createUser(cleanName, cleanEmail, password, news, signUp, signUp == null ? "register" : "register_from_waitlist");
     }
