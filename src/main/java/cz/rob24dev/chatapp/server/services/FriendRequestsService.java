@@ -11,6 +11,7 @@
 package cz.rob24dev.chatapp.server.services;
 
 import cz.rob24dev.chatapp.server.dto.FriendRequestDto;
+import cz.rob24dev.chatapp.server.exceptions.BadRequestException;
 import cz.rob24dev.chatapp.server.exceptions.ConflictException;
 import cz.rob24dev.chatapp.server.exceptions.ResourceNotFoundException;
 import cz.rob24dev.chatapp.server.exceptions.UnauthorizedToOperateException;
@@ -19,29 +20,79 @@ import cz.rob24dev.chatapp.server.models.conversation.Chat;
 import cz.rob24dev.chatapp.server.models.conversation.Contact;
 import cz.rob24dev.chatapp.server.models.friends.FriendRequest;
 import cz.rob24dev.chatapp.server.models.friends.FriendRequestState;
+import cz.rob24dev.chatapp.server.models.notifications.NotificationType;
 import cz.rob24dev.chatapp.server.repositories.FriendRequestsRepository;
 import cz.rob24dev.chatapp.server.websocket.EventType;
 import cz.rob24dev.chatapp.server.websocket.NotificationService;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class FriendRequestsService {
+
+    private static final Duration DECLINED_COOLDOWN = Duration.ofHours(24);
+    private final Map<String, Instant> declinedCooldowns = new ConcurrentHashMap<>();
 
     private final FriendRequestsRepository friendRequestsRepository;
     private final ChatService chatService;
     private final ContactService contactService;
     private final NotificationService notificationService;
+    private final PushNotificationService pushNotificationService;
 
-    public FriendRequestsService(FriendRequestsRepository friendRequestsRepository, ContactService contactService, ChatService chatService, NotificationService notificationService) {
+    public FriendRequestsService(FriendRequestsRepository friendRequestsRepository,
+                                 ContactService contactService,
+                                 ChatService chatService,
+                                 NotificationService notificationService,
+                                 PushNotificationService pushNotificationService) {
         this.friendRequestsRepository = friendRequestsRepository;
         this.contactService = contactService;
         this.chatService = chatService;
         this.notificationService = notificationService;
+        this.pushNotificationService = pushNotificationService;
+    }
+
+    @Transactional
+    public FriendRequestDto createNewRequestByContact(User sender, Contact contact) {
+        if (contact == null || !contact.getHolder().getId().equals(sender.getId())) {
+            throw new UnauthorizedToOperateException("Tento kontakt ti nepatří.");
+        }
+        User receiver = contact.getContactUser();
+        if (receiver == null || receiver.isDeleted()) {
+            throw new BadRequestException("Tomuto uživateli nelze poslat žádost o přátelství.");
+        }
+        if (contact.isBlocked() || contact.isBlockedMe()) {
+            throw new UnauthorizedToOperateException("Tomuhle uživateli nemůžeš poslat žádost o přátelství.");
+        }
+        if (!contact.isRemoved() && !contact.isRemovedMe()) {
+            throw new ConflictException("Už jste přátelé.");
+        }
+        if (isOnDeclinedCooldown(sender.getId(), receiver.getId())) {
+            throw new ConflictException("Předchozí žádost byla odmítnuta. Zkus to později nebo použij kód přítele.");
+        }
+        return createNewRequest(sender, receiver);
+    }
+
+    public boolean isOnDeclinedCooldown(UUID senderId, UUID receiverId) {
+        String key = cooldownKey(senderId, receiverId);
+        Instant until = declinedCooldowns.get(key);
+        if (until == null) return false;
+        if (Instant.now().isAfter(until)) {
+            declinedCooldowns.remove(key, until);
+            return false;
+        }
+        return true;
+    }
+
+    private String cooldownKey(UUID senderId, UUID receiverId) {
+        return senderId + "->" + receiverId;
     }
 
     @Transactional
@@ -70,6 +121,15 @@ public class FriendRequestsService {
         friendRequestsRepository.save(friendRequest);
         FriendRequestDto friendRequestDto = FriendRequestDto.from(friendRequest, true);
         notificationService.notify(EventType.REQUEST_CREATE, Map.of("userId", receiver.getId(), "request", friendRequestDto));
+        pushNotificationService.createAndDispatch(
+                receiver,
+                sender,
+                NotificationType.FRIEND_REQUEST,
+                null,
+                null,
+                "Nová žádost o přátelství",
+                sender.getName() + " ti poslal(a) žádost o přátelství."
+        );
         return FriendRequestDto.from(friendRequest, false);
     }
 
@@ -95,11 +155,30 @@ public class FriendRequestsService {
                 if(reverseContact.get().isRemovedMe()) reverseContact.get().setRemovedMe(false);
             } else createFriendship(friendRequest.getSender(), friendRequest.getReceiver());
         }
-        if(accepted) friendRequestsRepository.save(friendRequest);
-        else friendRequestsRepository.delete(friendRequest);
+        if(accepted) {
+            declinedCooldowns.remove(cooldownKey(friendRequest.getSender().getId(), friendRequest.getReceiver().getId()));
+            friendRequestsRepository.save(friendRequest);
+        } else {
+            declinedCooldowns.put(
+                    cooldownKey(friendRequest.getSender().getId(), friendRequest.getReceiver().getId()),
+                    Instant.now().plus(DECLINED_COOLDOWN)
+            );
+            friendRequestsRepository.delete(friendRequest);
+        }
         notificationService.notify(EventType.REQUEST_RESPONSE, Map.of("userId", friendRequest.getSender().getId(),
                 "request", FriendRequestDto.from(friendRequest, true),
                 "accepted", accepted));
+        if (accepted) {
+            pushNotificationService.createAndDispatch(
+                    friendRequest.getSender(),
+                    requestor,
+                    NotificationType.FRIEND_ACCEPTED,
+                    null,
+                    null,
+                    "Žádost přijata",
+                    requestor.getName() + " přijal(a) tvou žádost o přátelství."
+            );
+        }
     }
 
     public void deleteRequestAfterRemoveContact(User sender, Contact recieverContact) {

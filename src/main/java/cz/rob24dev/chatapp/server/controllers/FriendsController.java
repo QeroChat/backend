@@ -12,6 +12,7 @@ package cz.rob24dev.chatapp.server.controllers;
 
 import cz.rob24dev.chatapp.server.dto.requests.FriendRequestRespond;
 import cz.rob24dev.chatapp.server.dto.requests.NewFriendRequest;
+import cz.rob24dev.chatapp.server.exceptions.BadRequestException;
 import cz.rob24dev.chatapp.server.exceptions.ResourceNotFoundException;
 import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.conversation.Contact;
@@ -66,9 +67,19 @@ public class FriendsController {
     @PostMapping("/requests")
     public ResponseEntity<?> createNewRequest(@Valid @RequestBody NewFriendRequest newFriendRequest, @RequestAttribute("authenticatedUserId") UUID userId) {
         User sender = userService.getUserById(userId);
-        User receiver = userService.getUserByFriendCode(newFriendRequest.getCode());
-        if(receiver == null) throw new ResourceNotFoundException("Uživatel s tímto kódem neexistuje. Zkontroluj, že ho máš opsaný správně.");
-        return ResponseEntity.ok().body(friendRequestsService.createNewRequest(sender, receiver));
+        String code = newFriendRequest.getCode();
+        if (code != null && !code.isBlank()) {
+            User receiver = userService.getUserByFriendCode(code.trim());
+            if (receiver == null) {
+                throw new ResourceNotFoundException("Uživatel s tímto kódem neexistuje. Zkontroluj, že ho máš opsaný správně.");
+            }
+            return ResponseEntity.ok().body(friendRequestsService.createNewRequest(sender, receiver));
+        }
+        if (newFriendRequest.getContactId() != null) {
+            Contact contact = contactService.getContactById(newFriendRequest.getContactId());
+            return ResponseEntity.ok().body(friendRequestsService.createNewRequestByContact(sender, contact));
+        }
+        throw new BadRequestException("Zadej kód přítele nebo existující kontakt.");
     }
 
     @PostMapping("/requests/{id}/respond")

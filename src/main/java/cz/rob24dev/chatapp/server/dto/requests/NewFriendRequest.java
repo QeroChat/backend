@@ -10,18 +10,27 @@
 
 package cz.rob24dev.chatapp.server.dto.requests;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.UUID;
 
 @Data
+@NoArgsConstructor
 public class NewFriendRequest {
 
-    @NotBlank
     @Size(max = 20)
     private String code;
 
+    private UUID contactId;
+
     public NewFriendRequest(String code) {
         this.code = code;
+    }
+
+    public NewFriendRequest(String code, UUID contactId) {
+        this.code = code;
+        this.contactId = contactId;
     }
 }

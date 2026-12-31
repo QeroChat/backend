@@ -24,7 +24,11 @@ import java.util.UUID;
 public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findUserByEmail(String email);
+    Optional<User> findUserByEmailHash(String emailHash);
     Optional<User> findUserById(UUID id);
+
+    @Query("select u from User u where u.emailHash is null")
+    List<User> findUsersWithoutEmailHash();
 
     Optional<User> findUserByFriendCode(String friendCode);
     boolean existsByFriendCode(String friendCode);

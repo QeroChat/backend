@@ -10,6 +10,7 @@
 
 package cz.rob24dev.chatapp.server.services;
 
+import cz.rob24dev.chatapp.server.config.DataEncryption;
 import cz.rob24dev.chatapp.server.exceptions.ResourceNotFoundException;
 import cz.rob24dev.chatapp.server.models.User;
 import cz.rob24dev.chatapp.server.models.UserStates;
@@ -31,13 +32,23 @@ import java.util.UUID;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final DataEncryption dataEncryption;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, DataEncryption dataEncryption) {
         this.userRepository = userRepository;
+        this.dataEncryption = dataEncryption;
+    }
+
+    private Optional<User> findByNormalizedEmail(String email) {
+        String normalized = Utils.normalizeEmail(email);
+        if (normalized == null || normalized.isBlank()) return Optional.empty();
+        String hash = dataEncryption.blindIndex("user-email", normalized);
+        return userRepository.findUserByEmailHash(hash)
+                .or(() -> userRepository.findUserByEmail(normalized));
     }
 
     public User getUserByEmail(String email) {
-        Optional<User> optionalUser = userRepository.findUserByEmail(Utils.normalizeEmail(email));
+        Optional<User> optionalUser = findByNormalizedEmail(email);
         if(optionalUser.isEmpty() || optionalUser.get().isDeleted()) return null;
         return optionalUser.get();
     }
@@ -90,7 +101,7 @@ public class UserService {
     }
 
     public boolean isEmailTaken(String email) {
-        return userRepository.findUserByEmail(Utils.normalizeEmail(email)).isPresent();
+        return findByNormalizedEmail(email).isPresent();
     }
 
     public User save(User user) {

@@ -17,9 +17,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 public class MessagesService {
@@ -44,6 +42,15 @@ public class MessagesService {
 
     public List<Message> getAllMessagesWithIds(Iterable<UUID> ids) {
         return messagesRepository.findAllById(ids);
+    }
+
+    public Map<UUID, LocalDateTime> getLastMessageAtByChatIds(Collection<UUID> chatIds) {
+        if (chatIds == null || chatIds.isEmpty()) return Map.of();
+        Map<UUID, LocalDateTime> map = new HashMap<>();
+        for (Object[] row : messagesRepository.findLastMessageAtByChatIds(chatIds)) {
+            map.put((UUID) row[0], (LocalDateTime) row[1]);
+        }
+        return map;
     }
 
     public void save(Message message) {

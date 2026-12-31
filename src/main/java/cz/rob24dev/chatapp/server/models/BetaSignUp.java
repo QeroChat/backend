@@ -11,6 +11,9 @@
 package cz.rob24dev.chatapp.server.models;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import cz.rob24dev.chatapp.server.config.DataEncryption;
+import cz.rob24dev.chatapp.server.config.EncryptedStringConverter;
+import cz.rob24dev.chatapp.server.utils.Utils;
 import jakarta.persistence.*;
 import lombok.Data;
 import org.hibernate.annotations.OnDelete;
@@ -28,8 +31,11 @@ public class BetaSignUp {
     @Id
     @UuidGenerator
     private UUID id;
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false, length = 512)
+    @Convert(converter = EncryptedStringConverter.class)
     private String email;
+    @Column(unique = true, length = 64)
+    private String emailHash;
     private boolean agreeNews;
     @Column(nullable = false, length = 20)
     private String termsVersion;
@@ -41,4 +47,12 @@ public class BetaSignUp {
     @JsonBackReference
     @JoinColumn(name = "beta_user_id")
     private User betaUser;
+
+    @PrePersist
+    @PreUpdate
+    private void syncEmailHash() {
+        if (this.email != null && DataEncryption.getInstance() != null) {
+            this.emailHash = DataEncryption.getInstance().blindIndex("beta-email", Utils.normalizeEmail(this.email));
+        }
+    }
 }
